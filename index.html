@@ -1,33 +1,129 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MicroSquirt Dash Setup</title>
 <style>:root{font:16px system-ui;color:#e7f1f7;background:#0a1019}body{max-width:620px;margin:auto;padding:20px}h1{font-size:1.5rem}fieldset{border:1px solid #34465a;border-radius:12px;margin:16px 0;padding:16px}label{display:block;margin:12px 0}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #4b6074;background:#182636;color:#f2f6fa}input[type=checkbox]{width:auto}button{background:#166a83;cursor:pointer;margin:8px 0}button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.muted{color:#a9b6c6;font-size:.9rem}#status{min-height:2em;color:#f5d45d}</style>
-<h1>MicroSquirt Dash</h1><p class="muted">Bluetooth configuration • Android Chrome • prototype</p><button id="connect">Connect to Dash</button><div id="status">Disconnected</div>
+<h1>MicroSquirt Dash</h1><p class="muted">Bluetooth configuration • V6.1 • Android Chrome</p><button id="connect">Connect to Dash</button><div id="status">Disconnected</div>
 <fieldset><legend>Gauge selection</legend><label>Position<select id="slot"></select></label><label>Channel<select id="channel"></select></label><label>Units<select id="unit"></select></label></fieldset>
 <fieldset><legend>Colors</legend><div id="colors"></div></fieldset>
 <fieldset><legend>Alarms</legend><label><input id="low" type="checkbox"> Low alarms enabled</label><label><input id="high" type="checkbox"> High alarms enabled</label><div id="alarms" class="grid"></div></fieldset>
 <fieldset><legend>Display range</legend><div id="range" class="grid"></div></fieldset>
 <button id="save" disabled>Save settings to dash</button><button id="reload" disabled>Reload from dash</button>
+<fieldset id="fontPanel" disabled><legend>Page font size</legend>
+<div class="grid">
+<label>Page 1 — arc gauges<select id="font0"></select></label>
+<label>Page 2 — bar gauges<select id="font1"></select></label>
+<label>Page 3 — remote I/O<select id="font2"></select></label>
+<label>Page 4 — configuration<select id="font3"></select></label>
+</div>
+<p class="muted">Default is the original font sizing. Larger text is limited to the existing space.</p>
+<button id="fontSave">Save page font sizes</button><button id="fontReload">Reload font sizes</button>
+<div class="muted" id="fontStatus" role="status">Connect to V6.1 or later to change page font sizes.</div></fieldset>
+<fieldset id="customPanel" disabled><legend>Custom CAN sensors</legend>
+<p class="muted">Select a sensor, then map the ECU's transmitted integer to its physical unit. Unmapped sensors show --. Zero-based byte offsets, standard 11-bit IDs; MS2 uses big endian. This changes only the display.</p>
+<label>Sensor<select id="customSlot"></select></label>
+<label><input id="customEnable" type="checkbox"> Enable sensor mapping</label>
+<div class="grid"><label>CAN ID (decimal)<input id="customId" type="number" min="0" max="2047" step="1"></label><label>Byte offset<input id="customOffset" type="number" min="0" max="7" step="1"></label>
+<label>Field width<select id="customWidth"><option value="1">1 byte</option><option value="2">2 bytes</option><option value="4">4 bytes</option></select></label>
+<label>Byte order<select id="customEndian"><option value="0">Big endian</option><option value="1">Little endian</option></select></label></div>
+<label><input id="customSigned" type="checkbox"> Signed integer</label>
+<div class="grid"><label>Multiplier<input id="customScale" type="number" step="any"></label><label>Additive offset<input id="customAdd" type="number" step="any"></label></div>
+<p class="muted">Value = raw × multiplier + offset. Use PSI for the pressure channels, °F for oil temperature, V for ADC voltage channels. Gauge unit conversion is applied afterward.</p>
+<button id="customSave" disabled>Save sensor mapping</button><button id="customReload" disabled>Reload sensor mapping</button>
+<div id="customStatus" role="status" class="muted">Connect to V6.0 (old V15) or later to configure a mapping.</div></fieldset>
+<fieldset id="enginePanel" disabled><legend>Injector duty calculation</legend>
+<label>Actual injection pulses per 720° crank cycle, per bank<input id="injEvents" type="number" min="0" max="24" step="1" value="0"></label>
+<p class="muted">Use the actual events per injector bank from your ECU settings. 0 leaves duty unavailable. This only affects the display, not injector operation.</p>
+<button id="engineSave">Save duty calculation</button><div class="muted" id="engineStatus" role="status"></div></fieldset>
 <p class="muted">Changes are sent only when you press Save. Existing dashboard settings are read on connection. This prototype has no Bluetooth authentication: use it only in a trusted environment.</p>
 <script>
 'use strict';
-const service='a1000011-8e2a-309e-434e-675b813a2091', slotId='a1000012-8e2a-309e-434e-675b813a2091', dataId='a1000013-8e2a-309e-434e-675b813a2091';
-const names=['RPM','Boost','Coolant','Oil pressure','AFR','Intake air','Battery','MAP','Barometric','Engine load','TPS','TPS rate','Target AFR','AFR error','Ignition timing','Dwell','Injector PW 1','Injector PW 2','Injector duty','Fuel pressure','Oil temperature','Idle duty','Idle steps','Warmup enrich','Afterstart enrich','Accel enrich','EGO correction','Fuel correction','Boost target','Boost duty','Boost error','Sync loss count','Sync loss reason','Engine status','Sensor ADC 1','Sensor ADC 2','Sensor ADC 3','Sensor ADC 4','Spare output 1','Spare output 2','Knock retard','MAT correction','Air density corr'];
+const service='a1000011-8e2a-309e-434e-675b813a2091', slotId='a1000012-8e2a-309e-434e-675b813a2091', dataId='a1000013-8e2a-309e-434e-675b813a2091',customId='a1000014-8e2a-309e-434e-675b813a2091',engineId='a1000015-8e2a-309e-434e-675b813a2091',fontsId='a1000016-8e2a-309e-434e-675b813a2091';
+const names=["RPM", "Boost", "Coolant", "Oil pressure", "AFR", "Intake air", "Battery", "MAP", "Barometric", "Engine load", "TPS", "TPS rate", "Target AFR", "AFR error", "Ignition timing", "Dwell", "Injector PW 1", "Injector PW 2", "Injector duty", "Fuel pressure", "Oil temperature", "Idle duty", "Idle steps", "Warmup enrich", "Afterstart enrich", "Accel enrich", "EGO correction", "Fuel correction", "Boost target", "Boost duty", "Boost error", "Sync loss count", "Sync loss reason", "Engine status", "Sensor ADC 1", "Sensor ADC 2", "Sensor ADC 3", "Sensor ADC 4", "Spare output 1", "Spare output 2", "Knock retard", "MAT correction", "Air density corr", "Methanol pressure", "Custom 1", "Custom 2", "Custom 3", "Custom 4", "ECU uptime", "Injector status", "Target AFR 2", "AFR 2", "Knock input", "EGO correction 2", "TPS fuel cut", "Baro correction", "VE 1", "VE 2", "Cold advance", "MAP rate", "RPM rate", "MAF load", "Flex fuel correction", "MAF (650 g/s)", "O2 voltage 1", "O2 voltage 2", "Trailing dwell", "ECU status1", "ECU status2", "ECU status3", "ECU status4", "ECU status5", "Fuel load 2", "Ignition load 1", "Ignition load 2", "Estimated air temp", "Wall fuel 1", "Wall fuel 2", "GPIO ADC 0 raw", "GPIO ADC 1 raw", "GPIO ADC 2 raw", "GPIO ADC 3 raw", "GPIO ADC 4 raw", "GPIO ADC 5 raw", "GPIO ADC 6 raw", "GPIO ADC 7 raw", "ADC 6 raw", "ADC 7 raw", "MAF voltage", "Seq PW 1", "Seq PW 2", "Seq PW 3", "Seq PW 4", "Nitrous add fuel", "Nitrous retard", "CAN PWM period 1", "CAN PWM period 2", "CAN PWM period 3", "CAN PWM period 4", "Idle target RPM", "TPS ADC raw", "EAE load", "AFR load", "EAE correction 1", "EAE correction 2", "Timing error", "Injection timing 1", "Injection timing 2", "Ethanol content", "CPU porta", "CPU portb", "CPU porte", "CPU portmj", "CPU portt", "CAN port 1 bits", "CAN port 2 bits", "CAN port 3 bits", "ECU loop time", "Base advance", "Idle advance corr", "MAT retard", "Flex advance", "Timing table 1", "Timing table 2", "Timing table 3", "Rev limiter retard", "External advance", "Injector deadtime", "Idle raw", "Boost target abs"];
 const colors=['Cyan','Orange','Green','Red','White','Blue','Yellow','Gray'];
 const fields=['Minimum','Maximum','Warn low','Danger low','Warn high','Danger high'];
 const el=id=>document.getElementById(id), status=s=>el('status').textContent=s;
-let device, slotChar, dataChar, current=null, editChannel=0, editUnit=0;
+let device, slotChar, dataChar, customChar, engineChar, fontsChar, current=null, editChannel=0, editUnit=0;
 const addOptions=(id,arr)=>{el(id).innerHTML=arr.map((s,i)=>`<option value="${i}">${s}</option>`).join('')};
 addOptions('slot',['Top half-moon','Bottom half-moon','Bar 1','Bar 2','Bar 3','Bar 4']);addOptions('channel',names);
 ['Normal','Warn low','Danger low','Warn high','Danger high'].forEach((s,i)=>{let l=document.createElement('label');l.textContent=s;let x=document.createElement('select');x.id='color'+i;colors.forEach((c,j)=>x.add(new Option(c,j)));l.append(x);el('colors').append(l)});
 fields.forEach((s,i)=>{let l=document.createElement('label');l.textContent=s;let x=document.createElement('input');x.type='number';x.step='any';x.id='num'+i;l.append(x);el(i<2?'range':'alarms').append(l)});
-const channelMeta=[["RPM", 0.0, 7000.0], ["PSI", -15.0, 30.0], ["F", 100.0, 240.0], ["PSI", 0.0, 100.0], ["AFR", 10.0, 20.0], ["F", 0.0, 200.0], ["V", 8.0, 16.0], ["kPa", 0.0, 300.0], ["kPa", 70.0, 110.0], ["%", 0.0, 250.0], ["%", 0.0, 100.0], ["%/s", -200.0, 200.0], ["AFR", 10.0, 20.0], ["AFR", -5.0, 5.0], ["deg", -10.0, 60.0], ["ms", 0.0, 10.0], ["ms", 0.0, 25.0], ["ms", 0.0, 25.0], ["%", 0.0, 100.0], ["PSI", 0.0, 100.0], ["F", 0.0, 300.0], ["%", 0.0, 100.0], ["steps", 0.0, 255.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 50.0, 150.0], ["%", 50.0, 150.0], ["PSI", -15.0, 30.0], ["%", 0.0, 100.0], ["PSI", -30.0, 30.0], ["", 0.0, 100.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["", 0.0, 1.0], ["", 0.0, 1.0], ["deg", 0.0, 20.0], ["%", 50.0, 150.0], ["%", 50.0, 150.0]];
+const channelMeta=[["RPM", 0.0, 7000.0], ["PSI", -15.0, 30.0], ["F", 100.0, 240.0], ["PSI", 0.0, 100.0], ["AFR", 10.0, 20.0], ["F", 0.0, 200.0], ["V", 8.0, 16.0], ["kPa", 0.0, 300.0], ["kPa", 70.0, 110.0], ["%", 0.0, 250.0], ["%", 0.0, 100.0], ["%/s", -200.0, 200.0], ["AFR", 10.0, 20.0], ["AFR", -5.0, 5.0], ["deg", -10.0, 60.0], ["ms", 0.0, 10.0], ["ms", 0.0, 25.0], ["ms", 0.0, 25.0], ["%", 0.0, 100.0], ["PSI", 0.0, 100.0], ["F", 0.0, 300.0], ["%", 0.0, 100.0], ["steps", 0.0, 255.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 50.0, 150.0], ["%", 50.0, 150.0], ["PSI", -15.0, 30.0], ["%", 0.0, 100.0], ["PSI", -30.0, 30.0], ["", 0.0, 100.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["", 0.0, 1.0], ["", 0.0, 1.0], ["deg", 0.0, 20.0], ["%", 50.0, 150.0], ["%", 50.0, 150.0], ["PSI", 0.0, 300.0], ["", 0.0, 100.0], ["", 0.0, 100.0], ["", 0.0, 100.0], ["", 0.0, 100.0], ["s", 0.0, 3600.0], ["", 0.0, 255.0], ["AFR", 10.0, 20.0], ["AFR", 10.0, 20.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["deg", -30.0, 60.0], ["kPa/s", -500.0, 500.0], ["RPM/s", -10000.0, 10000.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["g/s", 0.0, 650.0], ["V", 0.0, 5.0], ["V", 0.0, 5.0], ["ms", 0.0, 25.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", -32768.0, 32767.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["F", 0.0, 250.0], ["us", -10000.0, 10000.0], ["us", -10000.0, 10000.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["raw", 0.0, 1023.0], ["V", 0.0, 5.0], ["ms", 0.0, 25.0], ["ms", 0.0, 25.0], ["ms", 0.0, 25.0], ["ms", 0.0, 25.0], ["ms", 0.0, 25.0], ["deg", -30.0, 60.0], ["", 0.0, 32767.0], ["", 0.0, 32767.0], ["", 0.0, 32767.0], ["", 0.0, 32767.0], ["RPM", 0.0, 7000.0], ["", 0.0, 1023.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["%", 0.0, 200.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["%", 0.0, 200.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["", 0.0, 255.0], ["us", 0.0, 10000.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["deg", -30.0, 60.0], ["ms", 0.0, 25.0], ["raw", 0.0, 255.0], ["kPa", 0.0, 300.0]];
 function unitOptions(ch,unit){const u=channelMeta[ch][0];const alt={F:'C',PSI:'kPa',kPa:'PSI'}[u];addOptions('unit',alt?[u,alt]:[u||'None']);el('unit').value=unit;el('unit').disabled=!alt;editChannel=ch;editUnit=unit;}
 function convert(v,ch,toAlt){const u=channelMeta[ch][0];if(u==='F')return toAlt?(v-32)*5/9:v*9/5+32;if(u==='PSI')return toAlt?v*6.894757293:v/6.894757293;if(u==='kPa')return toAlt?v/6.894757293:v*6.894757293;return v;}
 el('unit').onchange=()=>{const next=Number(el('unit').value);if(next===editUnit)return;for(let i=0;i<6;i++){const x=el('num'+i);if(x.value!==''&&Number.isFinite(Number(x.value)))x.value=Number(convert(Number(x.value),editChannel,next===1).toFixed(5));}editUnit=next;};
 el('channel').onchange=()=>{const ch=Number(el('channel').value);if(ch===editChannel)return;unitOptions(ch,0);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>el('num'+i).value=Number(v.toFixed(5)));};
 function show(b){current=b;el('channel').value=b[2];unitOptions(b[2],b[9]);for(let i=0;i<5;i++)el('color'+i).value=b[3+i];el('low').checked=!!(b[8]&1);el('high').checked=!!(b[8]&2);let v=new DataView(b.buffer,b.byteOffset,b.byteLength);for(let i=0;i<6;i++)el('num'+i).value=Number(v.getFloat32(10+i*4,true).toFixed(3));}
 async function load(){if(!slotChar)return;let slot=Number(el('slot').value);await slotChar.writeValueWithResponse(Uint8Array.of(slot));let value=await dataChar.readValue();if(value.byteLength!==34||value.getUint8(0)!==2)throw Error('Unexpected BLE protocol version');show(new Uint8Array(value.buffer,value.byteOffset,34).slice());status('Loaded position '+(slot+1));}
-el('connect').onclick=async()=>{try{if(!navigator.bluetooth)throw Error('Web Bluetooth requires Chrome on Android and an HTTPS page');device=await navigator.bluetooth.requestDevice({filters:[{name:'MicroSquirt Dash'}],optionalServices:[service]});device.addEventListener('gattserverdisconnected',()=>{el('save').disabled=el('reload').disabled=true;status('Disconnected')});const server=await device.gatt.connect();const svc=await server.getPrimaryService(service);slotChar=await svc.getCharacteristic(slotId);dataChar=await svc.getCharacteristic(dataId);el('save').disabled=el('reload').disabled=false;await load()}catch(e){status('Connection error: '+e.message)}};
+el('connect').onclick=async()=>{try{if(!navigator.bluetooth)throw Error('Web Bluetooth requires Chrome on Android and an HTTPS page');device=await navigator.bluetooth.requestDevice({filters:[{name:'MicroSquirt Dash'}],optionalServices:[service]});device.addEventListener('gattserverdisconnected',()=>{el('save').disabled=el('reload').disabled=true;setCustomAvailable(false);customChar=null;engineChar=null;el('enginePanel').disabled=true;fontsChar=null;setFontsAvailable(false);status('Disconnected')});const server=await device.gatt.connect();const svc=await server.getPrimaryService(service);slotChar=await svc.getCharacteristic(slotId);dataChar=await svc.getCharacteristic(dataId);try{customChar=await svc.getCharacteristic(customId);setCustomAvailable(true);await loadCustom()}catch(e){customChar=null;setCustomAvailable(false)}try{engineChar=await svc.getCharacteristic(engineId);const v=await engineChar.readValue();if(v.byteLength!==4)throw Error('Wrong engine settings length');el('injEvents').value=v.getFloat32(0,true);el('enginePanel').disabled=false}catch(e){engineChar=null;el('enginePanel').disabled=true}try{fontsChar=await svc.getCharacteristic(fontsId);await loadFonts();setFontsAvailable(true)}catch(e){fontsChar=null;setFontsAvailable(false)}el('save').disabled=el('reload').disabled=false;await load()}catch(e){status('Connection error: '+e.message)}};
 el('slot').onchange=async()=>{try{await load()}catch(e){status('Read error: '+e.message)}};
 el('reload').onclick=async()=>{try{await load()}catch(e){status('Read error: '+e.message)}};
 el('save').onclick=async()=>{try{if(!dataChar||!current)throw Error('Not connected');let b=current.slice();b[1]=Number(el('slot').value);b[2]=Number(el('channel').value);b[9]=Number(el('unit').value);for(let i=0;i<5;i++)b[3+i]=Number(el('color'+i).value);b[8]=(el('low').checked?1:0)|(el('high').checked?2:0);let view=new DataView(b.buffer);let f=[];for(let i=0;i<6;i++){let v=Number(el('num'+i).value);if(!Number.isFinite(v))throw Error('Invalid numeric value');f.push(v);view.setFloat32(10+i*4,v,true)}if(f[0]>=f[1]||f[3]>f[2]||f[4]>f[5])throw Error('Range/threshold ordering invalid');await dataChar.writeValueWithResponse(b);await load();status('Saved to dashboard (NVS write follows shortly)')}catch(e){status('Save error: '+e.message)}};
+
+const customNames=['Oil pressure (PSI)','Fuel pressure (PSI)','Oil temperature (F)','Methanol pressure (PSI)','Sensor ADC 1 (V)','Sensor ADC 2 (V)','Sensor ADC 3 (V)','Sensor ADC 4 (V)','Custom 1','Custom 2','Custom 3','Custom 4'];
+addOptions('customSlot',customNames);
+const customStatus=s=>el('customStatus').textContent=s;
+function setCustomAvailable(on){el('customPanel').disabled=!on;el('customSave').disabled=el('customReload').disabled=!on;if(!on)customStatus('Custom sensor mapping is unavailable on this firmware.');}
+async function loadCustom(){
+ if(!customChar)return;
+ const slot=Number(el('customSlot').value);
+ await customChar.writeValueWithResponse(Uint8Array.of(slot));
+ const v=await customChar.readValue();
+ if(v.byteLength!==16||v.getUint8(0)!==1||v.getUint8(1)!==slot)throw Error('Unexpected mapping packet; reload');
+ const flags=v.getUint8(2);
+ el('customEnable').checked=!!(flags&1);el('customSigned').checked=!!(flags&2);
+ el('customEndian').value=flags&4?1:0;el('customWidth').value=v.getUint8(3);
+ el('customOffset').value=v.getUint8(4);el('customId').value=v.getUint16(6,true);
+ el('customScale').value=Number(v.getFloat32(8,true).toPrecision(8));el('customAdd').value=Number(v.getFloat32(12,true).toPrecision(8));
+ customStatus(flags&1?'Mapping enabled. Verify readings against TunerStudio.':'Mapping disabled.');
+}
+async function reloadCustom(){try{await loadCustom()}catch(e){customStatus('Read error: '+e.message)}}
+el('customSlot').onchange=reloadCustom;el('customReload').onclick=reloadCustom;
+el('customSave').onclick=async()=>{
+ try{
+  if(!customChar)throw Error('Not connected');
+  const slot=Number(el('customSlot').value);const input=id=>{if(el(id).value.trim()==='')throw Error('Fill in all numeric fields');return Number(el(id).value)};
+  const id=input('customId'),off=input('customOffset'),width=Number(el('customWidth').value),scale=input('customScale'),add=input('customAdd'),enabled=el('customEnable').checked;
+  if(!Number.isInteger(id)||id<0||id>2047||!Number.isInteger(off)||off<0||![1,2,4].includes(width)||off+width>8||!Number.isFinite(scale)||!Number.isFinite(add)||Math.abs(scale)>1e6||Math.abs(add)>1e6||(enabled&&scale===0))throw Error('Invalid ID, byte range or calibration');
+  let b=new Uint8Array(16),v=new DataView(b.buffer);
+  b[0]=1;b[1]=slot;b[2]=(enabled?1:0)|(el('customSigned').checked?2:0)|(Number(el('customEndian').value)?4:0);b[3]=width;b[4]=off;
+  v.setUint16(6,id,true);v.setFloat32(8,scale,true);v.setFloat32(12,add,true);
+  await customChar.writeValueWithResponse(Uint8Array.of(slot));await customChar.writeValueWithResponse(b);await loadCustom();
+  customStatus('Mapping applied; save to flash follows shortly. Verify against known values.');
+ }catch(e){customStatus('Save error: '+e.message)}
+};
+el('engineSave').onclick=async()=>{
+ try{
+  if(!engineChar)throw Error('Not connected');
+  const n=Number(el('injEvents').value);
+  if(el('injEvents').value.trim()===''||!Number.isInteger(n)||n<0||n>24)throw Error('Enter an integer from 0 to 24');
+  const b=new Uint8Array(4);new DataView(b.buffer).setFloat32(0,n,true);
+  await engineChar.writeValueWithResponse(b);el('engineStatus').textContent='Calculation updated. Compare with TunerStudio.';
+ }catch(e){el('engineStatus').textContent=e.message}
+};
+
+const fontNames=['Small','Default','Large','Extra large'];
+for(let i=0;i<4;i++){addOptions('font'+i,fontNames);el('font'+i).value=1;}
+const fontStatus=s=>el('fontStatus').textContent=s;
+function setFontsAvailable(on){
+ el('fontPanel').disabled=!on;
+ if(!on)fontStatus('Page font settings are unavailable on this firmware.');
+}
+async function loadFonts(){
+ if(!fontsChar)throw Error('Not connected');
+ const v=await fontsChar.readValue();
+ if(v.byteLength!==5||v.getUint8(0)!==1)throw Error('Unknown font settings protocol');
+ const levels=Array.from({length:4},(_,i)=>v.getUint8(i+1));
+ if(levels.some(n=>n>3))throw Error('Invalid font size');
+ levels.forEach((n,i)=>el('font'+i).value=n);
+ fontStatus('Loaded page font settings from dash.');
+}
+el('fontReload').onclick=async()=>{try{await loadFonts()}catch(e){fontStatus('Read error: '+e.message)}};
+el('fontSave').onclick=async()=>{
+ try{
+  if(!fontsChar)throw Error('Not connected');
+  const levels=Array.from({length:4},(_,i)=>Number(el('font'+i).value));
+  if(levels.some(n=>!Number.isInteger(n)||n<0||n>3))throw Error('Invalid font size');
+  await fontsChar.writeValueWithResponse(Uint8Array.of(1,...levels));
+  await loadFonts();
+  fontStatus('Font sizes applied; saved by the dash shortly.');
+ }catch(e){fontStatus('Save error: '+e.message)}
+};
 </script></html>

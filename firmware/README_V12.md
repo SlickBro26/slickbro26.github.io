@@ -1,0 +1,1 @@
+V12: Concentric 420 px perimeter arcs, 130 degree sweeps, noninteractive arcs. CAN status replaces page numbers on all four screens. Setup controls compressed slightly to fit OTA and status. CAN and other application modules unchanged from V11. Build and hardware testing required.

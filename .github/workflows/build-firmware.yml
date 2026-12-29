@@ -1,0 +1,68 @@
+name: ESP32-S3 firmware
+on:
+  push:
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/build-firmware.yml'
+  pull_request:
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/build-firmware.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Run host regression tests
+        run: bash firmware/tests/run_host_tests.sh
+      - name: Build ESP32-S3 application with ESP-IDF v6.1
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v6.1
+          target: esp32s3
+          path: firmware
+          command: idf.py --version && idf.py build && python -m esptool --chip esp32s3 image-info build/megasquirt_amoled_dash.bin
+      - name: Package and validate OTA application binary
+        id: package
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < firmware/version.txt)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          source=firmware/build/megasquirt_amoled_dash.bin
+          test -s "$source"
+          size="$(stat -c%s "$source")"
+          test "$size" -le 6291456
+          python3 - "$version" <<'PY'
+          import json, sys
+          with open("firmware/build/project_description.json") as f:
+              desc = json.load(f)
+          assert desc["target"] == "esp32s3", desc["target"]
+          assert desc["project_version"] == sys.argv[1], desc["project_version"]
+          with open("firmware/build/megasquirt_amoled_dash.bin", "rb") as f:
+              assert f.read(1) == b"\xe9", "Not an ESP application image"
+          PY
+          mkdir -p dist
+          name="megasquirt_amoled_dash_v${version}.bin"
+          cp "$source" "dist/$name"
+          (
+            cd dist
+            sha256sum "$name" > SHA256SUMS.txt
+          )
+          printf 'Firmware version: %s\nSDK: ESP-IDF v6.1\nTarget: esp32s3\nCommit: %s\nBinary size: %s bytes\nOTA slot capacity: 6291456 bytes\n' "$version" "$GITHUB_SHA" "$size" > dist/build-info.txt
+          cp firmware/dependencies.lock dist/ 2>/dev/null || true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          cat dist/build-info.txt dist/SHA256SUMS.txt
+      - name: Upload OTA firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: megasquirt-amoled-dash-v${{ steps.package.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90

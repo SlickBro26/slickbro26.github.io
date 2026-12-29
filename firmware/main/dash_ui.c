@@ -1,0 +1,922 @@
+#include "dash_ui.h"
+#include "ecu_data.h"
+#include "esp_timer.h"
+#include "remote_io.h"
+#include "gauge_config.h"
+#include "page_fonts.h"
+#include "dash_preferences.h"
+#include "ble_config.h"
+#include "wifi_ota.h"
+#include <stdint.h>
+
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "lvgl.h"
+#include "bsp/display.h"
+#include "bsp/esp32_s3_touch_amoled_1_75.h"
+
+#define SCREEN_W 466
+#define SCREEN_H 466
+#define PI_F 3.14159265f
+
+extern const lv_image_dsc_t dash_splash_image;
+static lv_obj_t *screens[4];
+static lv_obj_t *splash_screen;
+static bool splash_visible = false;
+static bool io_swipe_cancelled[REMOTE_IO_OUTPUT_COUNT];
+static lv_point_t io_press_start[REMOTE_IO_OUTPUT_COUNT];
+static lv_obj_t *rpm_arc, *boost_arc;
+static lv_obj_t *rpm_value, *boost_value;
+static lv_obj_t *bar_values[4], *bars[4], *bar_units[4];
+static gauge_runtime_t runtime[GAUGE_SLOTS];
+static engine_runtime_t engine_runtime;
+static int applied_brightness=-1;
+static uint8_t last_placement[GAUGE_SLOTS]={255,255,255,255,255,255};
+static bool touch_down, touch_moved, tap_pending;
+static uint32_t press_ms, tap_ms;
+static lv_point_t press_point;
+static lv_obj_t *status_label[4];
+static int status_cache=-1;
+static lv_obj_t *io_buttons[REMOTE_IO_OUTPUT_COUNT];
+static lv_obj_t *io_button_labels[REMOTE_IO_OUTPUT_COUNT];
+static lv_obj_t *slot_dropdown, *channel_dropdown;
+static lv_obj_t *section_buttons[3], *section_panels[3];
+static lv_obj_t *color_buttons[5], *color_text[5];
+static lv_obj_t *low_toggle, *high_toggle, *threshold_labels[4], *threshold_values[4];
+static lv_obj_t *range_values[2], *unit_button;
+static int edit_slot = 0, edit_section = 0;
+static bool config_refreshing = false;
+static lv_obj_t *slot_titles[2], *slot_units[2], *bar_titles[4];
+static int active_screen;
+static volatile bool ota_requested = false;
+static bool output_state_cache[REMOTE_IO_OUTPUT_COUNT];
+static int bar_pct_cache[4] = {-1, -1, -1, -1};
+
+static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN, C_RED;
+
+/* Preserve every original bounding box. Font roles are registered at creation
+ * and refitted only when a preset or a label's actual text changes. */
+typedef struct {
+    lv_obj_t *label;
+    uint8_t page, base;
+    uint16_t max_w, max_h;
+} font_label_t;
+static font_label_t font_labels[100];
+static unsigned font_label_count;
+static uint8_t building_page;
+static uint8_t applied_fonts[DASH_PAGE_COUNT]={255,255,255,255};
+static lv_obj_t *font_overlay;
+static lv_obj_t *font_level_text[DASH_PAGE_COUNT];
+static const char *const font_level_names[]={"SMALL","DEFAULT","LARGE","X-LARGE"};
+
+typedef struct { unsigned px; const lv_font_t *font; } font_choice_t;
+static const font_choice_t font_choices[] = {
+#if LV_FONT_MONTSERRAT_36
+    {36,&lv_font_montserrat_36},
+#endif
+#if LV_FONT_MONTSERRAT_34
+    {34,&lv_font_montserrat_34},
+#endif
+#if LV_FONT_MONTSERRAT_32
+    {32,&lv_font_montserrat_32},
+#endif
+#if LV_FONT_MONTSERRAT_30
+    {30,&lv_font_montserrat_30},
+#endif
+    {28,&lv_font_montserrat_28},
+#if LV_FONT_MONTSERRAT_26
+    {26,&lv_font_montserrat_26},
+#endif
+#if LV_FONT_MONTSERRAT_24
+    {24,&lv_font_montserrat_24},
+#endif
+#if LV_FONT_MONTSERRAT_22
+    {22,&lv_font_montserrat_22},
+#endif
+    {20,&lv_font_montserrat_20},
+#if LV_FONT_MONTSERRAT_18
+    {18,&lv_font_montserrat_18},
+#endif
+    {16,&lv_font_montserrat_16},
+    {14,&lv_font_montserrat_14},
+#if LV_FONT_MONTSERRAT_12
+    {12,&lv_font_montserrat_12},
+#endif
+};
+
+static unsigned original_role(int size) {
+    /* V15's requested 24px bar value actually used Montserrat 20. */
+    return size>=28?28:size>=20?20:size>=16?16:14;
+}
+static const lv_font_t *font_at_or_below(unsigned px) {
+    for(unsigned i=0;i<sizeof(font_choices)/sizeof(font_choices[0]);i++)
+        if(font_choices[i].px<=px) return font_choices[i].font;
+    return font_choices[sizeof(font_choices)/sizeof(font_choices[0])-1].font;
+}
+static const lv_font_t *font_fit(lv_obj_t *obj,const char *text,unsigned target,int w,int h) {
+    int32_t letter=lv_obj_get_style_text_letter_space(obj,LV_PART_MAIN);
+    int32_t line=lv_obj_get_style_text_line_space(obj,LV_PART_MAIN);
+    for(unsigned i=0;i<sizeof(font_choices)/sizeof(font_choices[0]);i++) {
+        const font_choice_t *candidate=&font_choices[i];
+        if(candidate->px>target) continue;
+        lv_point_t extent;
+        lv_text_get_size(&extent,text,candidate->font,letter,line,32767,LV_TEXT_FLAG_EXPAND);
+        if(extent.x<=w && extent.y<=h) return candidate->font;
+    }
+    return font_choices[sizeof(font_choices)/sizeof(font_choices[0])-1].font;
+}
+static void apply_label_font(const font_label_t *entry) {
+    uint8_t level=applied_fonts[entry->page];
+    const lv_font_t *font;
+    if(level==PAGE_FONT_DEFAULT && entry->page>=2)font=font_at_or_below(entry->base);
+    else font=font_fit(entry->label,lv_label_get_text(entry->label),
+                  page_font_target_size(entry->base,level),entry->max_w,entry->max_h);
+    if(lv_obj_get_style_text_font(entry->label,LV_PART_MAIN)!=font)
+        lv_obj_set_style_text_font(entry->label,font,LV_PART_MAIN);
+}
+static void register_font_label(lv_obj_t *label,int size,int w,int h) {
+    if(font_label_count>=sizeof(font_labels)/sizeof(font_labels[0])) return;
+    font_label_t *entry=&font_labels[font_label_count++];
+    *entry=(font_label_t){label,building_page,(uint8_t)original_role(size),(uint16_t)w,(uint16_t)h};
+    lv_obj_set_style_text_font(label,font_at_or_below(entry->base),LV_PART_MAIN);
+}
+static void set_fitted_text(lv_obj_t *label,const char *text) {
+    if(strcmp(lv_label_get_text(label),text)==0) return;
+    lv_label_set_text(label,text);
+    for(unsigned i=0;i<font_label_count;i++) {
+        if(font_labels[i].label==label) {apply_label_font(&font_labels[i]);break;}
+    }
+}
+/* The two configuration dropdowns have their own text style and popup list. */
+static void apply_dropdown_font(lv_obj_t *dd) {
+    if(!dd) return;
+    uint8_t level=applied_fonts[3];
+    lv_obj_t *list=lv_dropdown_get_list(dd);
+    if(level==PAGE_FONT_DEFAULT || level>=PAGE_FONT_LEVEL_COUNT) {
+        lv_obj_remove_local_style_prop(dd,LV_STYLE_TEXT_FONT,LV_PART_MAIN);
+        if(list) {
+            lv_obj_remove_local_style_prop(list,LV_STYLE_TEXT_FONT,LV_PART_MAIN);
+            lv_obj_remove_local_style_prop(list,LV_STYLE_TEXT_FONT,LV_PART_SELECTED);
+        }
+        return;
+    }
+    unsigned size=page_font_target_size(14,level);
+    char text[64];
+    lv_dropdown_get_selected_str(dd,text,sizeof(text));
+    const lv_font_t *f=font_fit(dd,text,size,193,28);
+    lv_obj_set_style_text_font(dd,f,LV_PART_MAIN);
+    if(list) {
+        /* All choices share one popup font, independent of the selected row. */
+        const lv_font_t *list_font=font_at_or_below(size);
+        lv_obj_set_style_text_font(list,list_font,LV_PART_MAIN);
+        lv_obj_set_style_text_font(list,list_font,LV_PART_SELECTED);
+    }
+}
+static void dropdown_opened(lv_event_t *e) {
+    apply_dropdown_font(lv_event_get_target(e));
+}
+static void apply_page_fonts(void) {
+    uint8_t next[DASH_PAGE_COUNT];
+    page_fonts_get(next);
+    bool changed[DASH_PAGE_COUNT];
+    bool any=false;
+    for(unsigned i=0;i<DASH_PAGE_COUNT;i++) {
+        changed[i]=next[i]!=applied_fonts[i];
+        applied_fonts[i]=next[i];
+        any|=changed[i];
+    }
+    if(!any) return;
+    for(unsigned i=0;i<font_label_count;i++)
+        if(changed[font_labels[i].page]) apply_label_font(&font_labels[i]);
+    if(changed[3]) {apply_dropdown_font(slot_dropdown);apply_dropdown_font(channel_dropdown);}
+    for(unsigned i=0;i<DASH_PAGE_COUNT;i++)
+        if(font_level_text[i]) set_fitted_text(font_level_text[i],font_level_names[next[i]]);
+}
+static lv_obj_t *make_label(lv_obj_t *parent, const char *text, int x, int y,
+                            int w, int h, int size, lv_color_t color)
+{
+    lv_obj_t *label = lv_label_create(parent);
+    lv_label_set_text(label, text);
+    lv_obj_set_pos(label, x, y);
+    lv_obj_set_size(label, w, h);
+    register_font_label(label,size,w,h);
+    if(building_page<2)lv_label_set_long_mode(label,LV_LABEL_LONG_MODE_CLIP);
+    lv_obj_set_style_text_color(label, color, 0);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    return label;
+}
+
+static void style_screen(lv_obj_t *screen)
+{
+    lv_obj_remove_style_all(screen);
+    lv_obj_set_size(screen, SCREEN_W, SCREEN_H);
+    lv_obj_set_style_bg_color(screen, C_BG, 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+    lv_obj_set_style_pad_all(screen, 0, 0);
+    lv_obj_set_scrollbar_mode(screen, LV_SCROLLBAR_MODE_OFF);
+}
+
+static void make_header(lv_obj_t *screen, const char *title)
+{
+    make_label(screen, title, 42, 22, 382, 26, 20, C_TEXT);
+    lv_obj_t *line = lv_obj_create(screen);
+    lv_obj_remove_style_all(line);
+    lv_obj_set_pos(line, 75, 53);
+    lv_obj_set_size(line, 316, 2);
+    lv_obj_set_style_bg_color(line, C_PANEL, 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+}
+
+static void make_footer(lv_obj_t *screen, int page)
+{
+    /* Screen 1 keeps the footer just inside the lower perimeter arc. */
+    int y = page == 0 ? 412 : (page == 3 ? 434 : 426);
+    status_label[page] = make_label(screen, "NO CAN", 172, y, 122, 18, 14, C_ORANGE);
+}
+
+static lv_obj_t *make_arc(lv_obj_t *parent, int x, int y, int size,
+                          int start, int end, lv_color_t color)
+{
+    lv_obj_t *arc = lv_arc_create(parent);
+    lv_obj_set_size(arc, size, size);
+    lv_obj_set_pos(arc, x, y);
+    lv_arc_set_rotation(arc, 0);
+    lv_arc_set_bg_angles(arc, start, end);
+    lv_arc_set_angles(arc, start, end);
+    lv_arc_set_range(arc, 0, 100);
+    lv_arc_set_value(arc, 0);
+    lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
+    lv_obj_set_style_arc_width(arc, 10, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(arc, lv_color_hex(0x26313D), LV_PART_MAIN);
+    lv_obj_set_style_arc_opa(arc, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(arc, 10, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(arc, color, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
+    /* Square indicator ends prevent a distracting colored sliver at the arc endpoint. */
+    lv_obj_set_style_arc_rounded(arc, false, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, LV_PART_KNOB);
+    lv_obj_set_style_border_opa(arc, LV_OPA_TRANSP, LV_PART_KNOB);
+    lv_obj_set_clickable(arc, false);
+    return arc;
+}
+
+static int gauge_percent(const gauge_config_t *c, float value)
+{
+    if (!isfinite(value) || c->max_value<=c->min_value) return 0;
+    float pct=(value-c->min_value)/(c->max_value-c->min_value)*100.0f;
+    if(pct<0) pct=0;
+    if(pct>100) pct=100;
+    return (int)pct;
+}
+
+static void build_screen1(void)
+{
+    lv_obj_t *s = screens[0];
+
+    /* Mirrored half-moon gauges: RPM above the centerline, boost below. */
+    rpm_arc = make_arc(s, 23, 23, 420, 205, 335, C_CYAN);
+    rpm_value = make_label(s, "--", 148, 112, 170, 42, 28, C_TEXT);
+    slot_units[0] = make_label(s, "RPM", 158, 153, 150, 20, 14, C_MUTED);
+    slot_titles[0] = make_label(s, "RPM", 98, 188, 270, 22, 16, C_CYAN);
+
+    lv_obj_t *center_line = lv_obj_create(s);
+    lv_obj_remove_style_all(center_line);
+    lv_obj_set_pos(center_line, 92, 228);
+    lv_obj_set_size(center_line, 282, 2);
+    lv_obj_set_style_bg_color(center_line, C_PANEL, 0);
+    lv_obj_set_style_bg_opa(center_line, LV_OPA_COVER, 0);
+
+    slot_titles[1] = make_label(s, "BOOST", 98, 240, 270, 22, 16, C_ORANGE);
+    /* Unit label is updated when channel assignment changes. */
+    slot_units[1] = make_label(s, "PSI", 158, 265, 150, 20, 14, C_MUTED);
+    boost_value = make_label(s, "--", 148, 286, 170, 42, 28, C_TEXT);
+    boost_arc = make_arc(s, 23, 23, 420, 25, 155, C_ORANGE);
+    lv_arc_set_mode(boost_arc, LV_ARC_MODE_REVERSE);
+    lv_arc_set_value(boost_arc, 0);
+
+    make_footer(s, 0);
+}
+
+static void build_screen2(void)
+{
+    lv_obj_t *s = screens[1];
+    make_header(s, "ENGINE VITALS");
+    const char *names[4] = {"COOLANT", "OIL PRESS", "AFR", "INTAKE AIR"};
+    lv_color_t colors[4] = {C_GREEN, C_CYAN, C_ORANGE, C_CYAN};
+    for (int i = 0; i < 4; ++i) {
+        int y = 72 + i * 84;
+        bar_titles[i] = make_label(s, names[i], 68, y, 190, 18, 14, C_MUTED);
+        bar_values[i] = make_label(s, "--", 255, y - 7, 140, 32, 24, C_TEXT);
+        lv_obj_set_style_text_align(bar_values[i], LV_TEXT_ALIGN_RIGHT, 0);
+        bar_units[i]=make_label(s,"",255,y+10,140,18,14,C_MUTED);
+        lv_obj_set_style_text_align(bar_units[i],LV_TEXT_ALIGN_RIGHT,0);
+        lv_obj_set_hidden(bar_units[i],true);
+        bars[i] = lv_bar_create(s);
+        lv_obj_set_pos(bars[i], 78, y + 28);
+        lv_obj_set_size(bars[i], 310, 13);
+        lv_bar_set_range(bars[i], 0, 100);
+        lv_bar_set_value(bars[i], 0, LV_ANIM_OFF);
+        lv_obj_set_style_bg_color(bars[i], lv_color_hex(0x26313D), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(bars[i], LV_OPA_COVER, LV_PART_MAIN);
+        lv_obj_set_style_radius(bars[i], 7, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(bars[i], colors[i], LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(bars[i], LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_obj_set_style_radius(bars[i], 7, LV_PART_INDICATOR);
+    }
+    make_footer(s, 1);
+}
+
+/* Treat a moving touch as navigation, never as an output command. */
+static void io_button_event(lv_event_t *e)
+{
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+        io_swipe_cancelled[index] = false;
+        lv_indev_t *indev = lv_indev_get_act();
+        if (indev) lv_indev_get_point(indev, &io_press_start[index]);
+    } else if (code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED) {
+        lv_indev_t *indev = lv_indev_get_act();
+        if (indev) {
+            lv_point_t pt;
+            lv_indev_get_point(indev, &pt);
+            if (LV_ABS(pt.x - io_press_start[index].x) > 18 ||
+                LV_ABS(pt.y - io_press_start[index].y) > 18)
+                io_swipe_cancelled[index] = true;
+        }
+    } else if (code == LV_EVENT_GESTURE) {
+        io_swipe_cancelled[index] = true;
+    } else if (code == LV_EVENT_CLICKED && !io_swipe_cancelled[index]) {
+        remote_io_toggle_output((uint8_t)index);
+    }
+}
+
+static void build_screen3(void)
+{
+    lv_obj_t *s = screens[2];
+    make_header(s, "REMOTE I/O");
+    const char *names[4] = {"AUX 1", "AUX 2", "AUX 3", "AUX 4"};
+    for (int i = 0; i < 4; ++i) {
+        int x = (i % 2) ? 244 : 62;
+        int y = (i / 2) ? 258 : 104;
+        io_buttons[i] = lv_btn_create(s);
+        lv_obj_set_pos(io_buttons[i], x, y);
+        lv_obj_set_size(io_buttons[i], 160, 112);
+        lv_obj_set_style_radius(io_buttons[i], 16, 0);
+        lv_obj_set_style_bg_color(io_buttons[i], lv_color_hex(0x202B36), 0);
+        lv_obj_set_style_bg_opa(io_buttons[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(io_buttons[i], 2, 0);
+        lv_obj_set_style_border_color(io_buttons[i], lv_color_hex(0x455362), 0);
+        lv_obj_add_event_cb(io_buttons[i], io_button_event, LV_EVENT_PRESSED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(io_buttons[i], io_button_event, LV_EVENT_PRESSING, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(io_buttons[i], io_button_event, LV_EVENT_RELEASED, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(io_buttons[i], io_button_event, LV_EVENT_GESTURE, (void *)(intptr_t)i);
+        lv_obj_add_event_cb(io_buttons[i], io_button_event, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        io_button_labels[i] = lv_label_create(io_buttons[i]);
+        lv_label_set_text_fmt(io_button_labels[i], "%s\nOFF", names[i]);
+        lv_obj_center(io_button_labels[i]);
+        register_font_label(io_button_labels[i],16,148,98);
+        lv_obj_set_style_text_align(io_button_labels[i], LV_TEXT_ALIGN_CENTER, 0);
+    }
+    make_label(s, "SIMULATED OUTPUTS", 90, 386, 286, 18, 14, C_MUTED);
+    make_footer(s, 2);
+}
+
+static lv_obj_t *config_button(lv_obj_t *parent,const char *label,int x,int y,int w,int h,
+                                lv_event_cb_t cb,intptr_t userdata)
+{
+    lv_obj_t *button=lv_btn_create(parent);
+    lv_obj_set_pos(button,x,y);lv_obj_set_size(button,w,h);
+    lv_obj_set_style_radius(button,8,0);
+    lv_obj_set_style_bg_color(button,lv_color_hex(0x26313D),0);
+    lv_obj_add_event_cb(button,cb,LV_EVENT_CLICKED,(void *)userdata);
+    lv_obj_t *text=lv_label_create(button);
+    lv_label_set_text(text,label);
+    register_font_label(text,14,w-12,h-6);
+    lv_obj_center(text);
+    return button;
+}
+
+static uint8_t *color_field(gauge_config_t *c, int index)
+{
+    switch (index) {
+        case 0: return &c->normal_color;
+        case 1: return &c->warn_low_color;
+        case 2: return &c->danger_low_color;
+        case 3: return &c->warn_high_color;
+        default: return &c->danger_high_color;
+    }
+}
+
+static void show_number(lv_obj_t *label, float value, float step)
+{
+    char number[32];
+    if (step >= 1.0f) snprintf(number, sizeof(number), "%.0f", (double)value);
+    else snprintf(number, sizeof(number), "%.1f", (double)value);
+    set_fitted_text(label, number);
+}
+
+static void refresh_config_editor(void)
+{
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    config_refreshing = true;
+    lv_dropdown_set_selected(slot_dropdown, edit_slot);
+    lv_dropdown_set_selected(channel_dropdown, c->channel);
+    set_fitted_text(lv_obj_get_child(unit_button,0), gauge_unit(c));
+    apply_dropdown_font(slot_dropdown);
+    apply_dropdown_font(channel_dropdown);
+    if (gauge_has_alternate(c->channel)) lv_obj_remove_state(unit_button, LV_STATE_DISABLED);
+    else lv_obj_add_state(unit_button, LV_STATE_DISABLED);
+    for (int i = 0; i < 3; ++i) {
+        lv_obj_set_hidden(section_panels[i], i != edit_section);
+        lv_obj_set_style_bg_color(section_buttons[i], i == edit_section ? C_CYAN : C_PANEL, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(section_buttons[i], 0),
+                                    i == edit_section ? C_BG : C_TEXT, 0);
+    }
+    for (int i = 0; i < 5; ++i) {
+        uint8_t idx = *color_field(c, i);
+        uint32_t rgb=dash_palette_rgb(idx);
+        lv_obj_set_style_bg_color(color_buttons[i], lv_color_hex(rgb), 0);
+        unsigned luminance=299*((rgb>>16)&255)+587*((rgb>>8)&255)+114*(rgb&255);
+        lv_obj_set_style_text_color(color_text[i], luminance>140000 ? C_BG : C_TEXT, 0);
+    }
+    lv_obj_set_style_bg_color(low_toggle, c->low_enabled ? C_GREEN : C_PANEL, 0);
+    lv_obj_set_style_bg_color(high_toggle, c->high_enabled ? C_GREEN : C_PANEL, 0);
+    set_fitted_text(lv_obj_get_child(low_toggle, 0), c->low_enabled ? "LOW ON" : "LOW OFF");
+    set_fitted_text(lv_obj_get_child(high_toggle, 0), c->high_enabled ? "HIGH ON" : "HIGH OFF");
+    const float alarm_values[4] = {c->warn_low, c->danger_low, c->warn_high, c->danger_high};
+    for (int i = 0; i < 4; ++i)
+        show_number(threshold_values[i], alarm_values[i], gauge_step(c));
+    show_number(range_values[0], c->min_value, gauge_step(c));
+    show_number(range_values[1], c->max_value, gauge_step(c));
+    config_refreshing = false;
+}
+
+static void slot_changed(lv_event_t *e)
+{
+    if (config_refreshing) return;
+    edit_slot = (int)lv_dropdown_get_selected(lv_event_get_target(e));
+    refresh_config_editor();
+}
+
+static void channel_changed(lv_event_t *e)
+{
+    if (config_refreshing) return;
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    uint8_t channel = (uint8_t)lv_dropdown_get_selected(lv_event_get_target(e));
+    if (channel >= GAUGE_CHANNEL_COUNT || c->channel == channel) return;
+    c->channel = channel;
+    c->alternate_unit = 0;
+    dash_prefs_reset_alarms(edit_slot);
+    const gauge_channel_t *g = &gauge_channels[channel];
+    c->min_value = g->min_value;
+    c->max_value = g->max_value;
+    c->warn_low = g->min_value + (g->max_value - g->min_value) * 0.15f;
+    c->danger_low = g->min_value + (g->max_value - g->min_value) * 0.05f;
+    c->warn_high = g->min_value + (g->max_value - g->min_value) * 0.8f;
+    c->danger_high = g->min_value + (g->max_value - g->min_value) * 0.95f;
+    gauge_config_set(edit_slot,c);
+    refresh_config_editor();
+}
+
+static void color_changed(lv_event_t *e)
+{
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    uint8_t *color = color_field(c, index);
+    *color = (uint8_t)((*color + 1) % dash_palette_count());
+    gauge_config_set(edit_slot,c);
+    refresh_config_editor();
+}
+
+static void toggle_changed(lv_event_t *e)
+{
+    int index = (int)(intptr_t)lv_event_get_user_data(e);
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    if (index == 0) c->low_enabled = !c->low_enabled;
+    else c->high_enabled = !c->high_enabled;
+    gauge_config_set(edit_slot,c);
+    refresh_config_editor();
+}
+
+static void section_changed(lv_event_t *e)
+{
+    edit_section = (int)(intptr_t)lv_event_get_user_data(e);
+    refresh_config_editor();
+}
+
+static void threshold_changed(lv_event_t *e)
+{
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    int index = code / 2;
+    int direction = (code % 2) ? 1 : -1;
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    float *fields[4] = {&c->warn_low, &c->danger_low, &c->warn_high, &c->danger_high};
+    float step = gauge_step(c);
+    float next = *fields[index] + step * direction;
+    /* Preserve low danger <= low warning and high warning <= high danger. */
+    if (index == 0 && next < c->danger_low) return;
+    if (index == 1 && next > c->warn_low) return;
+    if (index == 2 && next > c->danger_high) return;
+    if (index == 3 && next < c->warn_high) return;
+    *fields[index] = next;
+    gauge_config_set(edit_slot,c);
+    refresh_config_editor();
+}
+
+static void range_changed(lv_event_t *e)
+{
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    int index = code / 2;
+    int direction = (code % 2) ? 1 : -1;
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    float step = gauge_step(c);
+    float next = (index == 0 ? c->min_value : c->max_value) + step * direction;
+    if (index == 0 && next >= c->max_value) return;
+    if (index == 1 && next <= c->min_value) return;
+    if (index == 0) c->min_value = next;
+    else c->max_value = next;
+    gauge_config_set(edit_slot,c);
+    refresh_config_editor();
+}
+
+static lv_obj_t *make_section_panel(lv_obj_t *parent)
+{
+    lv_obj_t *panel = lv_obj_create(parent);
+    lv_obj_remove_style_all(panel);
+    lv_obj_set_pos(panel, 30, 205);
+    lv_obj_set_size(panel, 406, 213);
+    lv_obj_set_scrollbar_mode(panel, LV_SCROLLBAR_MODE_OFF);
+    return panel;
+}
+
+static void ota_button_event(lv_event_t *e)
+{
+    (void)e;
+    ota_requested = true;
+}
+
+bool dash_ui_take_ota_request(void)
+{
+    if (!ota_requested) return false;
+    ota_requested = false;
+    return true;
+}
+
+/* Called by app_main, not from the LVGL event callback. Suspend the LVGL
+   refresh timer before enabling Wi-Fi so SPI DMA allocations cease. */
+void dash_ui_suspend_for_ota(void)
+{
+    if (bsp_display_lock(1000) != ESP_OK) return;
+    lv_obj_t *blank = lv_obj_create(NULL);
+    lv_obj_remove_style_all(blank);
+    lv_obj_set_size(blank, SCREEN_W, SCREEN_H);
+    lv_obj_set_style_bg_color(blank, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(blank, LV_OPA_COVER, 0);
+    lv_scr_load(blank);
+    splash_visible = true; /* Flush a black frame before pausing rendering. */
+    lv_display_t *display = lv_display_get_default();
+    if (display != NULL) {
+        lv_timer_t *refresh_timer = lv_display_get_refr_timer(display);
+        if (refresh_timer != NULL) lv_timer_pause(refresh_timer);
+    }
+    bsp_display_unlock();
+}
+
+static void unit_changed(lv_event_t *e)
+{
+    (void)e;
+    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t *c=&copy;
+    gauge_config_t before=*c;
+    gauge_set_unit(c, !c->alternate_unit);
+    dash_prefs_unit_changed(edit_slot,&before,c);
+    gauge_config_set(edit_slot,c);
+    refresh_config_editor();
+}
+
+static void font_dialog_open(lv_event_t *e) {
+    (void)e;
+    apply_page_fonts();
+    lv_obj_set_hidden(font_overlay,false);
+}
+static void font_dialog_close(lv_event_t *e) {
+    (void)e;
+    lv_obj_set_hidden(font_overlay,true);
+}
+static void font_dialog_change(lv_event_t *e) {
+    unsigned code=(unsigned)(intptr_t)lv_event_get_user_data(e);
+    unsigned page=code/2;
+    uint8_t current[DASH_PAGE_COUNT];
+    page_fonts_get(current);
+    if(page>=DASH_PAGE_COUNT) return;
+    int next=(int)current[page]+((code&1)?1:-1);
+    if(next<0 || next>=PAGE_FONT_LEVEL_COUNT) return;
+    page_fonts_set(page,(uint8_t)next);
+    apply_page_fonts();
+}
+static void font_dialog_reset(lv_event_t *e) {
+    (void)e;
+    page_fonts_reset();
+    apply_page_fonts();
+}
+static void build_font_dialog(lv_obj_t *parent) {
+    font_overlay=lv_obj_create(parent);
+    style_screen(font_overlay);
+    lv_obj_set_pos(font_overlay,0,0);
+    make_header(font_overlay,"PAGE FONT SIZE");
+    static const char *const page_names[]={"ARC GAUGES","BAR GAUGES","REMOTE I/O","CONFIG"};
+    for(unsigned i=0;i<DASH_PAGE_COUNT;i++) {
+        int y=94+(int)i*59;
+        make_label(font_overlay,page_names[i],65,y+9,133,24,14,C_MUTED);
+        config_button(font_overlay,"-",201,y,39,40,font_dialog_change,i*2);
+        font_level_text[i]=make_label(font_overlay,"DEFAULT",242,y+9,91,24,14,C_TEXT);
+        config_button(font_overlay,"+",339,y,39,40,font_dialog_change,i*2+1);
+    }
+    config_button(font_overlay,"RESET ALL",105,348,118,42,font_dialog_reset,0);
+    lv_obj_t *done=config_button(font_overlay,"DONE",243,348,118,42,font_dialog_close,0);
+    lv_obj_set_style_bg_color(done,C_CYAN,0);
+    lv_obj_set_style_text_color(lv_obj_get_child(done,0),C_BG,0);
+    lv_obj_set_hidden(font_overlay,true);
+}
+
+#include "channel_options.inc"
+
+static void build_screen4(void)
+{
+    lv_obj_t *s = screens[3];
+    make_header(s, "GAUGE SETUP");
+    make_label(s, "POSITION", 53, 64, 110, 20, 14, C_MUTED);
+    slot_dropdown = lv_dropdown_create(s);
+    lv_dropdown_set_options(slot_dropdown, "TOP ARC\nBOTTOM ARC\nBAR 1\nBAR 2\nBAR 3\nBAR 4");
+    lv_obj_set_pos(slot_dropdown, 170, 60);
+    lv_obj_set_size(slot_dropdown, 239, 38);
+    lv_obj_add_event_cb(slot_dropdown, slot_changed, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(slot_dropdown, dropdown_opened, LV_EVENT_READY, NULL);
+    make_label(s, "CHANNEL", 53, 110, 110, 20, 14, C_MUTED);
+    channel_dropdown = lv_dropdown_create(s);
+    lv_dropdown_set_options(channel_dropdown, channel_options);
+    lv_obj_set_pos(channel_dropdown, 170, 105);
+    lv_obj_set_size(channel_dropdown, 239, 38);
+    lv_obj_add_event_cb(channel_dropdown, channel_changed, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(channel_dropdown, dropdown_opened, LV_EVENT_READY, NULL);
+
+    const char *section_names[3] = {"COLORS", "ALARMS", "RANGE"};
+    for (int i = 0; i < 3; ++i)
+        section_buttons[i] = config_button(s, section_names[i], 58 + i * 118, 157, 110, 38, section_changed, i);
+    for (int i = 0; i < 3; ++i) section_panels[i] = make_section_panel(s);
+
+    const char *color_names[5] = {"NORMAL", "WARN LOW", "DANGER LOW", "WARN HIGH", "DANGER HIGH"};
+    for (int i = 0; i < 5; ++i) {
+        int y = 3 + i * 36;
+        make_label(section_panels[0], color_names[i], 12, y + 8, 176, 24, 14, C_MUTED);
+        color_buttons[i] = config_button(section_panels[0], "TAP TO CHANGE", 198, y, 174, 34, color_changed, i);
+        color_text[i] = lv_obj_get_child(color_buttons[i], 0);
+    }
+
+    low_toggle = config_button(section_panels[1], "LOW OFF", 58, 0, 132, 34, toggle_changed, 0);
+    high_toggle = config_button(section_panels[1], "HIGH OFF", 216, 0, 132, 34, toggle_changed, 1);
+    const char *alarm_names[4] = {"WARN LOW", "DANGER LOW", "WARN HIGH", "DANGER HIGH"};
+    for (int i = 0; i < 4; ++i) {
+        int y = 40 + i * 36;
+        threshold_labels[i] = make_label(section_panels[1], alarm_names[i], 2, y + 5, 138, 24, 14, C_MUTED);
+        config_button(section_panels[1], "-", 146, y, 40, 32, threshold_changed, i * 2);
+        threshold_values[i] = make_label(section_panels[1], "", 191, y + 4, 90, 25, 16, C_TEXT);
+        config_button(section_panels[1], "+", 288, y, 40, 32, threshold_changed, i * 2 + 1);
+    }
+
+    make_label(section_panels[2], "UNITS", 12, 8, 130, 24, 14, C_MUTED);
+    unit_button = config_button(section_panels[2], "", 146, 0, 182, 34, unit_changed, 0);
+    const char *range_names[2] = {"DISPLAY MIN", "DISPLAY MAX"};
+    for (int i = 0; i < 2; ++i) {
+        int y = 42 + i * 65;
+        make_label(section_panels[2], range_names[i], 0, y + 5, 146, 24, 14, C_MUTED);
+        config_button(section_panels[2], "-", 146, y, 40, 36, range_changed, i * 2);
+        range_values[i] = make_label(section_panels[2], "", 191, y + 4, 90, 28, 16, C_TEXT);
+        config_button(section_panels[2], "+", 288, y, 40, 36, range_changed, i * 2 + 1);
+    }
+    config_button(section_panels[2], "PAGE FONTS", 146, 154, 182, 34, font_dialog_open, 0);
+    lv_obj_t *ota = config_button(s, "ENABLE OTA", 163, 402, 140, 30,
+                                  ota_button_event, 0);
+    lv_obj_set_style_bg_color(ota, C_ORANGE, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(ota, 0), C_BG, 0);
+    refresh_config_editor();
+    build_font_dialog(s);
+}
+
+static void set_active_screen(int page)
+{
+    if (page < 0) page = 3;
+    if (page > 3) page = 0;
+    if (page == active_screen) return;
+    touch_down=false;tap_pending=false;
+    active_screen = page;
+    /* Immediate page replacement avoids large animated SPI redraws and tearing. */
+    lv_scr_load(screens[page]);
+}
+
+static void gesture_event(lv_event_t *e)
+{
+    (void)e;
+    touch_down=false;tap_pending=false;
+    if(active_screen==3 && font_overlay && !lv_obj_has_flag(font_overlay, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
+    if (dir == LV_DIR_LEFT) set_active_screen(active_screen + 1);
+    else if (dir == LV_DIR_RIGHT) set_active_screen(active_screen - 1);
+}
+
+/* Gauge pages contain only readouts. Root captures a complete touch;
+ * dragging, a long press, or a page transition cancels any tap sequence. */
+static void gauge_touch_event(lv_event_t *e) {
+    if(active_screen>1 || splash_visible)return;
+    lv_event_code_t code=lv_event_get_code(e);
+    lv_indev_t *indev=lv_indev_get_act();
+    if(!indev)return;
+    uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
+    lv_point_t pt;lv_indev_get_point(indev,&pt);
+    if(code==LV_EVENT_PRESSED){
+        touch_down=true;touch_moved=false;press_point=pt;press_ms=now;
+    } else if(code==LV_EVENT_PRESSING || code==LV_EVENT_RELEASED){
+        if(!touch_down)return;
+        if(LV_ABS(pt.x-press_point.x)>18 || LV_ABS(pt.y-press_point.y)>18)touch_moved=true;
+        if(code==LV_EVENT_RELEASED){
+            touch_down=false;
+            if(touch_moved || now-press_ms>250){tap_pending=false;return;}
+            if(tap_pending && now-tap_ms<=350){dash_brightness_toggle();tap_pending=false;}
+            else {tap_pending=true;tap_ms=now;}
+        }
+    } else {touch_down=false;tap_pending=false;}
+}
+static void enable_gauge_touch(lv_obj_t *s){
+    for(uint32_t i=0;i<lv_obj_get_child_count(s);i++){
+        lv_obj_t *child=lv_obj_get_child(s,i);
+        lv_obj_set_clickable(child,false);lv_obj_set_scrollable(child,false);
+    }
+    lv_obj_set_clickable(s,true);
+    lv_obj_set_scrollable(s,false);
+    lv_obj_add_event_cb(s,gauge_touch_event,LV_EVENT_PRESSED,NULL);
+    lv_obj_add_event_cb(s,gauge_touch_event,LV_EVENT_PRESSING,NULL);
+    lv_obj_add_event_cb(s,gauge_touch_event,LV_EVENT_RELEASED,NULL);
+    lv_obj_add_event_cb(s,gauge_touch_event,LV_EVENT_PRESS_LOST,NULL);
+}
+static void apply_brightness(void){
+    brightness_prefs_t b;dash_brightness_get(&b);
+    int next=b.active?b.night:b.day;
+    if(next!=applied_brightness && bsp_display_brightness_set(next)==ESP_OK)applied_brightness=next;
+}
+static void apply_unit_layout(unsigned slot,uint8_t placement){
+    if(last_placement[slot]==placement)return;
+    last_placement[slot]=placement;
+    bool separate=placement==UNIT_BELOW || (placement==UNIT_ORIGINAL && slot<2);
+    if(slot<2){
+        lv_obj_set_hidden(slot_units[slot],!separate);
+        lv_obj_set_y(slot_units[slot],slot==0?153:placement==UNIT_BELOW?329:265);
+    }else{
+        unsigned i=slot-2;int y=72+(int)i*84;
+        lv_obj_set_hidden(bar_units[i],!separate);
+        lv_obj_set_y(bar_values[i],separate?y-12:y-7);
+        lv_obj_set_height(bar_values[i],separate?22:32);
+        for(unsigned j=0;j<font_label_count;j++)if(font_labels[j].label==bar_values[i]){
+            font_labels[j].max_h=separate?22:32;apply_label_font(&font_labels[j]);break;
+        }
+    }
+}
+void dash_ui_finish_splash(void)
+{
+    if (!splash_visible) return;
+    /* This function is called by app_main; synchronize with the BSP LVGL task. */
+    if (bsp_display_lock(1000) != ESP_OK) return;
+    if (splash_visible) {
+        lv_scr_load(screens[0]);
+        splash_visible = false;
+        if (splash_screen != NULL) {
+            lv_obj_delete(splash_screen);
+            splash_screen = NULL;
+        }
+    }
+    bsp_display_unlock();
+}
+
+void dash_ui_create(void)
+{
+    C_BG = lv_color_hex(0x080D13);
+    C_PANEL = lv_color_hex(0x26313D);
+    C_TEXT = lv_color_hex(0xF2F6FA);
+    C_MUTED = lv_color_hex(0x8795A4);
+    C_CYAN = lv_color_hex(0x25C9E8);
+    C_ORANGE = lv_color_hex(0xFF9B42);
+    C_GREEN = lv_color_hex(0x43D18B);
+    C_RED = lv_color_hex(0xF05252);
+
+    /* All LVGL calls must be protected from the BSP LVGL task. */
+    if (bsp_display_lock(1000) != ESP_OK) return;
+
+    /* Full 466x466 image stored in firmware flash. */
+    splash_screen = lv_obj_create(NULL);
+    style_screen(splash_screen);
+    lv_obj_t *logo = lv_image_create(splash_screen);
+    lv_image_set_src(logo, &dash_splash_image);
+    lv_obj_set_pos(logo, 0, 0);
+    lv_scr_load(splash_screen);
+    splash_visible = true;
+
+    for (int i = 0; i < 4; ++i) {
+        screens[i] = lv_obj_create(NULL);
+        style_screen(screens[i]);
+        lv_obj_add_event_cb(screens[i], gesture_event, LV_EVENT_GESTURE, NULL);
+    }
+    building_page=0; build_screen1();
+    building_page=1; build_screen2();
+    building_page=2; build_screen3();
+    building_page=3; build_screen4();
+    enable_gauge_touch(screens[0]);enable_gauge_touch(screens[1]);
+    apply_page_fonts();
+    apply_brightness();
+    active_screen = 0;
+
+    bsp_display_unlock();
+}
+
+void dash_ui_update(void)
+{
+    if (!screens[0] || splash_visible) return;
+    ecu_data_t snapshot;
+    uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
+    ecu_data_snapshot(&snapshot, now);
+    const ecu_data_t *d = &snapshot;
+
+    if (bsp_display_lock(20) != ESP_OK) return;
+
+    apply_page_fonts();
+    apply_brightness();
+    dash_engine_update(&engine_runtime,d->rpm,now);
+    if (ble_config_take_update()) refresh_config_editor();
+    if(status_cache != (int)d->ecu_connected) {
+        status_cache = d->ecu_connected;
+        for(int i=0;i<3;i++) {
+            set_fitted_text(status_label[i], d->ecu_connected ? "CAN LIVE" : "NO CAN");
+            lv_obj_set_style_text_color(status_label[i], d->ecu_connected ? C_GREEN : C_ORANGE, 0);
+        }
+    }
+
+    char buf[64];
+    for(int slot=0;slot<GAUGE_SLOTS;slot++) {
+        gauge_config_t cfg;gauge_config_get(slot,&cfg);
+        slot_prefs_t prefs;dash_prefs_slot(slot,cfg.channel,&prefs);
+        float raw=gauge_convert(&cfg,gauge_channel_read(cfg.channel,d));
+        uint8_t color_idx;
+        float value=dash_filter_and_alarm(&runtime[slot],&cfg,&prefs,d,&engine_runtime,raw,now,&color_idx);
+        lv_color_t color=lv_color_hex(isfinite(raw)?dash_palette_rgb(color_idx):0x8795A4);
+        uint8_t placement=prefs.gauge.placement;
+        apply_unit_layout(slot,placement);
+        bool beside=placement==UNIT_BESIDE || (placement==UNIT_ORIGINAL && slot>=2);
+        dash_format_reading(buf,sizeof(buf),&cfg,&prefs.gauge,value,beside && placement!=UNIT_ORIGINAL);
+        if(placement==UNIT_ORIGINAL && slot>=2 && isfinite(value) && gauge_unit(&cfg)[0]){
+            size_t len=strlen(buf);snprintf(buf+len,sizeof(buf)-len," %s",gauge_unit(&cfg));
+        }
+        const char *unit=placement==UNIT_ORIGINAL?gauge_unit(&cfg):dash_display_unit(&cfg);
+        if(slot<2) {
+            lv_obj_t *arc=slot==0?rpm_arc:boost_arc;
+            lv_obj_t *readout=slot==0?rpm_value:boost_value;
+            set_fitted_text(readout,buf);
+            set_fitted_text(slot_titles[slot],prefs.title);
+            set_fitted_text(slot_units[slot],unit);
+            lv_obj_set_style_text_color(slot_titles[slot],color,0);
+            lv_obj_set_style_arc_color(arc,color,LV_PART_INDICATOR);
+            lv_arc_set_value(arc,gauge_percent(&cfg,value));
+        } else {
+            int i=slot-2;
+            set_fitted_text(bar_titles[i],prefs.title);
+            set_fitted_text(bar_values[i],buf);
+            set_fitted_text(bar_units[i],unit);
+            lv_obj_set_style_bg_color(bars[i],color,LV_PART_INDICATOR);
+            int pct=gauge_percent(&cfg,value);
+            if(pct!=bar_pct_cache[i]) {
+                bar_pct_cache[i]=pct;
+                lv_bar_set_value(bars[i],pct,LV_ANIM_OFF);
+            }
+        }
+    }
+
+    for (int i = 0; i < REMOTE_IO_OUTPUT_COUNT; ++i) {
+        bool on = remote_io_get_output((uint8_t)i);
+        if (on != output_state_cache[i]) {
+            output_state_cache[i] = on;
+            snprintf(buf,sizeof(buf),"AUX %d\n%s",i+1,on?"ON":"OFF");
+            set_fitted_text(io_button_labels[i],buf);
+            lv_obj_set_style_border_color(io_buttons[i],
+                on ? C_GREEN : lv_color_hex(0x455362), 0);
+            lv_obj_set_style_bg_color(io_buttons[i],
+                on ? lv_color_hex(0x123B32) : lv_color_hex(0x202B36), 0);
+        }
+    }
+
+    bsp_display_unlock();
+}

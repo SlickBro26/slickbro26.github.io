@@ -39,5 +39,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN_ID: ${{ github.event_name == 'push' && '52438563408' || inputs.build_run_id }}
           RELEASE_TAG: ${{ github.event_name == 'push' && 'v6.2' || inputs.release_tag }}
-          RELEASE_NOTES: ${{ github.event_name == 'push' && 'V6.2 baseline: configurable smoothing, precision, names and unit placement; independent color states, conditional alarms, RGB palette, day/night brightness and matching Bluetooth configuration. Hardware validation is still ongoing.' || inputs.release_notes }}
+          RELEASE_NOTES: >-
+            ${{ github.event_name == 'push' && 'V6.2 baseline: configurable smoothing, precision, names and unit placement; independent color states, conditional alarms, RGB palette, day/night brightness and matching Bluetooth configuration. Hardware validation is still ongoing.' || inputs.release_notes }}
         run: bash .github/scripts/publish-firmware-release.sh

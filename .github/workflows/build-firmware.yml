@@ -1,13 +1,6 @@
 name: ESP32-S3 firmware
+# Build only on explicit request; ordinary pushes and pull requests do not compile firmware.
 on:
-  push:
-    paths:
-      - 'firmware/**'
-      - '.github/workflows/build-firmware.yml'
-  pull_request:
-    paths:
-      - 'firmware/**'
-      - '.github/workflows/build-firmware.yml'
   workflow_dispatch:
 
 permissions:

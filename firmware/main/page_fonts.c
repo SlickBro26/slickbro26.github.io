@@ -74,7 +74,11 @@ void page_fonts_save_pending(void) {
     portEXIT_CRITICAL(&mux);
     if (!pending) return;
     nvs_handle_t h;
-    if (nvs_open("dash_ui",NVS_READWRITE,&h)!=ESP_OK) return;
-    if(nvs_set_blob(h,"fonts_v1",snapshot,sizeof(snapshot))==ESP_OK) nvs_commit(h);
-    nvs_close(h);
+    bool ok=false;
+    if (nvs_open("dash_ui",NVS_READWRITE,&h)==ESP_OK) {
+        ok=nvs_set_blob(h,"fonts_v1",snapshot,sizeof(snapshot))==ESP_OK && nvs_commit(h)==ESP_OK;
+        nvs_close(h);
+    }
+    /* Retry the latest in-memory settings on the next main-task iteration. */
+    if(!ok){portENTER_CRITICAL(&mux);dirty=true;portEXIT_CRITICAL(&mux);}
 }

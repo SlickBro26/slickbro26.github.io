@@ -1,0 +1,34 @@
+# Architecture — V6
+
+## Runtime flow
+
+MicroSquirt → external CAN transceiver → TWAI receive task → ecu_data decoder/cache → snapshot → gauge channel selection & unit conversion → filter and alarm runtime → LVGL readout.
+
+Phone Web Bluetooth → NimBLE GATT callbacks → validated shared configuration → display refresh and deferred NVS storage. The UI can also edit existing base gauge settings. No application CAN transmit is implemented in V6.
+
+| Module (firmware/main) | Responsibility |
+| --- | --- |
+| app_main.c | Initialize NVS/config, ECU cache, CAN, simulated I/O, BLE and display. Main loop (~100 ms) updates UI and saves pending preferences. Controls OTA entry and startup splash lifetime. |
+| can_interface.c | TWAI normal mode, receive queue, 2-second diagnostics, recovery on bus-off and restart after stopped. |
+| ecu_data.c / realtime_fields.inc | Simple and realtime decoding, timestamps, cached frames, custom mappings, snapshot/freshness and derived boost. |
+| gauge_config.c | Stable 130 channel IDs and defaults, base settings, NVS migration, units and derived channel access. |
+| dash_preferences.c | Shared RGB palette, names, per-slot precision/unit placement/smoothing, alarm gates and timing, brightness, NVS. This is the single alarm/color implementation used by the UI. |
+| page_fonts.c | Four independent font levels, font packet, deferred NVS persistence. |
+| custom_sensors.c | Save/load 12 custom CAN mappings and injection events. |
+| dash_ui.c | Four LVGL screens, fonts, instant swipes, gesture/tap cancellation, display rendering, setup editor, OTA request. |
+| ble_config.c | NimBLE service and six GATT characteristics, packet validation, custom save task. |
+| wifi_ota.c | On-demand AP, HTTP application upload, boot partition selection, reboot, rollback confirmation. |
+| remote_io.c | Four local simulated AUX states only. |
+| splash_image.c / splash.rgb565 | Embedded full-screen RGB565 splash. |
+
+## Task ownership
+
+The Waveshare BSP adapter owns LVGL timing/task; app_main takes BSP display lock before manipulating UI. CAN RX task uses a critical section for cache writes/snapshot. Base gauge, preference and font stores use separate critical sections for state copies; app_main writes their pending NVS snapshots outside those critical sections. BLE host callbacks update validated state; a separate BLE save task writes custom mappings/injector events. Do not move network or flash I/O into critical sections or LVGL callbacks. Cross-module multi-record edits are not transactional (see known issues).
+
+## Startup and OTA
+V6.3 patches a generated copy of BSP 3.0.2 at CMake configure time, leaving the upstream source intact. It changes the init brightness and display-on anchors to dark/off and fails on missing or duplicated anchors. UI creates the original splash under display lock, explicitly refreshes, applies saved brightness and reveals the panel. app_main times the splash for 1.5 s and retries transition if necessary. Hardware validation is pending.
+
+On page 4, ENABLE OTA requests a main-task handoff; it saves settings, attempts display blanking/refresh suspension, starts the AP and stops normal UI updates until reboot. The existing bootloader rollback mechanism marks the application valid after startup. Do not change slot sizes or upload bootloader/merged images through OTA. Known lock/OTA failure paths need separate tests before restructuring.
+
+## Persistence
+Base gauge slots: dash_gauges/slots_v3 with slots_v2 and slots_v1 migration. Custom mapping and injection events: dash_gauges/can_custom_v1 and inj_events_v1. Advanced preferences: dash_prefs/prefs_v1. Page fonts: dash_ui/fonts_v1. Preserve serialized sizes and indices; use versioned migration for changes. V6.3 adds retry after transient font NVS failures.

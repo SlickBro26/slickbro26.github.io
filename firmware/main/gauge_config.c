@@ -6,7 +6,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
 
-const uint32_t gauge_palette[8] = {0x25C9E8,0xFF9B42,0x43D18B,0xF05252,0xF2F6FA,0x4285F4,0xF5D45D,0x8795A4};
 /* Stable channel IDs; append new entries only (stored in NVS and BLE). */
 const gauge_channel_t gauge_channels[GAUGE_CHANNEL_COUNT] = {
     [0] = {"RPM","RPM",0.0f,7000.0f,100.0f},
@@ -298,14 +297,6 @@ float gauge_channel_read(uint8_t channel,const ecu_data_t *d)
     if(f->group==1 && f->offset==5 && v<=0) return NAN;
     if(f->group==3 && f->offset==6 && v<=0) return NAN;
     return v;
-}
-
-uint8_t gauge_alarm_color(const gauge_config_t *c,float value)
-{
-    if(!isfinite(value)) return 7;
-    if ((c->low_enabled && value<=c->danger_low) || (c->high_enabled && value>=c->danger_high)) return c->low_enabled && value<=c->danger_low ? c->danger_low_color : c->danger_high_color;
-    if ((c->low_enabled && value<=c->warn_low) || (c->high_enabled && value>=c->warn_high)) return c->low_enabled && value<=c->warn_low ? c->warn_low_color : c->warn_high_color;
-    return c->normal_color;
 }
 
 /* Native channel units remain unchanged in the CAN decoder. */

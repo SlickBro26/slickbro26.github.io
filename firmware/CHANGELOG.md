@@ -29,7 +29,7 @@ are not additional releases.
 | 6.0 | v15_realtime_can | Realtime CAN groups, custom field mappings, duty calculation |
 | 6.1 | would have been V16 | Independent page font sizes and explicit version metadata |
 | 6.2 | — | Arc fill, gauge smoothing/precision/names/units, day/night brightness, conditional alarms, RGB palette and organized BLE menu |
-| 6.3 (development) | — | Dark panel initialization; reveal the existing splash only after its first render, using saved brightness |
+| 6.3 (development) | — | Dark panel initialization; reveal the existing splash only after its first render, using saved brightness; retry failed font saves; remove obsolete gauge code; document contracts and regression policy |
 
 Firmware project version comes from version.txt using ESP-IDF's project version
 mechanism. Update the file, changelog and package filename together for each

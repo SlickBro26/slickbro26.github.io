@@ -18,7 +18,6 @@
 
 #define SCREEN_W 466
 #define SCREEN_H 466
-#define PI_F 3.14159265f
 
 extern const lv_image_dsc_t dash_splash_image;
 /* Provided by the build-time dark-start BSP patch. */
@@ -45,7 +44,7 @@ static lv_obj_t *io_button_labels[REMOTE_IO_OUTPUT_COUNT];
 static lv_obj_t *slot_dropdown, *channel_dropdown;
 static lv_obj_t *section_buttons[3], *section_panels[3];
 static lv_obj_t *color_buttons[5], *color_text[5];
-static lv_obj_t *low_toggle, *high_toggle, *threshold_labels[4], *threshold_values[4];
+static lv_obj_t *low_toggle, *high_toggle, *threshold_values[4];
 static lv_obj_t *range_values[2], *unit_button;
 static int edit_slot = 0, edit_section = 0;
 static bool config_refreshing = false;
@@ -55,7 +54,7 @@ static volatile bool ota_requested = false;
 static bool output_state_cache[REMOTE_IO_OUTPUT_COUNT];
 static int bar_pct_cache[4] = {-1, -1, -1, -1};
 
-static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN, C_RED;
+static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN;
 
 /* Preserve every original bounding box. Font roles are registered at creation
  * and refitted only when a preset or a label's actual text changes. */
@@ -688,7 +687,7 @@ static void build_screen4(void)
     const char *alarm_names[4] = {"WARN LOW", "DANGER LOW", "WARN HIGH", "DANGER HIGH"};
     for (int i = 0; i < 4; ++i) {
         int y = 40 + i * 36;
-        threshold_labels[i] = make_label(section_panels[1], alarm_names[i], 2, y + 5, 138, 24, 14, C_MUTED);
+        make_label(section_panels[1], alarm_names[i], 2, y + 5, 138, 24, 14, C_MUTED);
         config_button(section_panels[1], "-", 146, y, 40, 32, threshold_changed, i * 2);
         threshold_values[i] = make_label(section_panels[1], "", 191, y + 4, 90, 25, 16, C_TEXT);
         config_button(section_panels[1], "+", 288, y, 40, 32, threshold_changed, i * 2 + 1);
@@ -728,7 +727,7 @@ static void gesture_event(lv_event_t *e)
 {
     (void)e;
     touch_down=false;tap_pending=false;
-    if(active_screen==3 && font_overlay && !lv_obj_has_flag(font_overlay, LV_OBJ_FLAG_HIDDEN)) return;
+    if(active_screen==3 && font_overlay && !lv_obj_is_hidden(font_overlay)) return;
     lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
     if (dir == LV_DIR_LEFT) set_active_screen(active_screen + 1);
     else if (dir == LV_DIR_RIGHT) set_active_screen(active_screen - 1);
@@ -815,7 +814,6 @@ esp_err_t dash_ui_create(void)
     C_CYAN = lv_color_hex(0x25C9E8);
     C_ORANGE = lv_color_hex(0xFF9B42);
     C_GREEN = lv_color_hex(0x43D18B);
-    C_RED = lv_color_hex(0xF05252);
 
     /* All LVGL calls must be protected from the BSP LVGL task. */
     esp_err_t err = ESP_ERR_TIMEOUT;

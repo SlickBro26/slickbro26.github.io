@@ -4,6 +4,10 @@ A compact, configurable digital dashboard for MicroSquirt-powered vehicles, buil
 
 [Bluetooth configuration](https://slickbro26.github.io/) · [Firmware documentation](firmware/README.md) · [CAN setup](firmware/README_V15.md) · [Builds](https://github.com/SlickBro26/slickbro26.github.io/actions) · [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) · [Development history](firmware/CHANGELOG.md)
 
+## Maintainer documentation
+
+See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering documentation](docs/README.md) for architecture, hardware, CAN/BLE contracts, known issues, testing and the V6.3 code review. Every bug fix requires regression coverage.
+
 ## Project status
 
 | | Version | Status |
@@ -119,7 +123,9 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Use manual-only firmware builds so changes can be batched into a test revision.
 - [x] Implement and compile the dark-start splash sequence.
 - [ ] Confirm the white-flash fix on cold boot, OTA reboot and night brightness.
-- [ ] Clean up deprecated LVGL calls and review display/runtime stability.
+- [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target validation pending).
+- [x] Add project guardrails, engineering docs and regression-test policy.
+- [x] Add regression coverage for font-save retries and the dark-start BSP patch.
 - [ ] Improve OTA and Bluetooth configuration security.
 - [x] Establish a manual release workflow and publish the V6.2 baseline with release notes and a standalone binary.
 

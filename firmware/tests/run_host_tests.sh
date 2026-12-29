@@ -13,3 +13,4 @@ cc "${cflags[@]}" -I tests/stubs main/ecu_data.c main/gauge_config.c tests/test_
 cc "${cflags[@]}" -I tests/prefs_stubs -I tests/stubs main/dash_preferences.c main/gauge_config.c main/ecu_data.c tests/test_preferences.c -lm -o "$tmp/test_preferences"
 "$tmp/test_preferences"
 node tests/test_web.js
+python3 tests/test_blank_boot.py

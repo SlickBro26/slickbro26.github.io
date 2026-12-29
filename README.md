@@ -1,1 +1,181 @@
-msdash
+# MicroSquirt AMOLED Dash
+
+A compact, configurable digital dashboard for MicroSquirt-powered vehicles, built for the round **Waveshare ESP32-S3-Touch-AMOLED-1.75-B** display. The goal is to replace a collection of separate aftermarket gauges with a single, easy-to-read instrument that can also serve as a future CAN I/O interface.
+
+[Bluetooth configuration](https://slickbro26.github.io/) · [Firmware documentation](firmware/README.md) · [CAN setup](firmware/README_V15.md) · [Builds](https://github.com/SlickBro26/slickbro26.github.io/actions) · [Development history](firmware/CHANGELOG.md)
+
+## Project status
+
+| | Version | Status |
+| --- | --- | --- |
+| Main branch | **V6.2** | Successfully compiled with ESP-IDF v6.1; physical validation ongoing |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | Boot-display fix compiled; further housekeeping and hardware testing pending |
+| Next major revision | **V7.0** | Physical CAN I/O expansion planned |
+
+The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
+
+## Dashboard layout
+
+The 466 × 466 pixel AMOLED is deliberately kept uncluttered. Swipe between four pages with instant page changes.
+
+| Page | Layout and purpose |
+| --- | --- |
+| **1 — Arc gauges** | Two mirrored half-moon gauges with large values, labels and units. Both arcs fill from left to right. |
+| **2 — Bar gauges** | Four horizontal bar gauges with numeric readouts. |
+| **3 — Remote I/O** | Touch controls for simulated outputs; swipe-safe interaction. Reserved for future CAN expansion. |
+| **4 — Configuration** | On-device gauge/channel selection, ranges, threshold and color settings, page fonts and on-demand OTA. Advanced configuration is handled on the phone. |
+
+## Features
+
+### ECU telemetry
+
+- Receives MicroSquirt MS2/Extra CAN dash broadcasts and extended realtime data broadcasts (configured via TunerStudio).
+- 130 selectable channel options, including supported broadcast fields, derived values, custom channels and historical placeholders. Availability depends on the ECU firmware, enabled packets, sensor wiring and the tune.
+- RPM, MAP/boost, coolant and intake temperature, TPS, AFR and target AFR, ignition advance, pulse width, calculated injector duty, battery voltage, fuel corrections, dwell and other supported parameters.
+- 12 configurable custom CAN sensor mappings for oil pressure, oil temperature, fuel pressure, methanol pressure, ADC readings and general-purpose fields. Set the CAN ID, offset, data width, signedness, byte order and linear calibration.
+- Live CAN status and per-channel freshness checks; missing or stale measurements display `--` instead of fabricated values.
+- Receive-only application traffic in the current firmware. The CAN controller participates in normal bus acknowledgement; the dash does not send tune changes or vehicle output commands.
+
+### Gauge customization
+
+- Independently assign any supported channel to each of the six gauge positions.
+- Set minimum/maximum range and separate low/high warning and danger thresholds.
+- Five color states per gauge: normal, low warning, low danger, high warning and high danger.
+- Shared, editable RGB palette with eight original colors and up to 16 total presets.
+- Gauge smoothing with 0–95% damping; alarm evaluation remains independent of display smoothing.
+- Automatic or manual decimal precision (0–3 places) with trailing zeros retained.
+- Per-gauge names, global channel aliases, and selectable unit placement (original, hidden, below or beside the value).
+- Independent Celsius/Fahrenheit and kPa/PSI preferences for applicable gauges.
+- Conditional visual alarms with up to two channel conditions per side, AND/OR logic, trigger delay, startup grace and hysteresis.
+- Independent font size on each page; adjustable day and night brightness profiles, with double-tap switching on the gauge pages.
+- Configuration persists in non-volatile storage.
+
+### Bluetooth configuration
+
+Configure the dash from an Android phone using a Web Bluetooth-compatible browser such as Chrome. No native Android app is required, and the phone can remain connected to its normal Wi-Fi network.
+
+Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
+
+The previous V6.1 configuration interface is [retained separately](https://slickbro26.github.io/legacy-v6.1.html).
+
+### Firmware updates
+
+Wi-Fi OTA is enabled only when requested from page 4. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
+
+For a device with the existing OTA partition layout, download the application binary from a successful build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
+
+## Hardware and firmware
+
+| Component | Specification |
+| --- | --- |
+| Display | Waveshare ESP32-S3-Touch-AMOLED-1.75-B, round capacitive touchscreen |
+| Resolution | 466 × 466 pixels |
+| MCU | ESP32-S3 |
+| ECU / test target | MicroSquirt MS2/Extra 3.4.4 |
+| CAN | ESP32 TWAI with an external CAN transceiver (SN65HVD230 module); 500 kbit/s |
+| SDK | ESP-IDF v6.1 |
+| Graphics | LVGL 9 with Waveshare board support |
+| Configuration | Bluetooth LE and a GitHub Pages Web Bluetooth frontend |
+| Flash layout | 16 MB flash; two 6 MiB OTA application slots |
+
+See the [CAN setup documentation](firmware/README_V15.md) for broadcast groups, channel mappings, custom sensor calibration and injector duty calculation. Not every value or custom expression visible in TunerStudio is automatically available over CAN.
+
+## Development timeline
+
+The project uses a major.minor version system. Major increments mark new capabilities; minor increments mark improvements within that generation. Commits and test builds do not increment the version automatically.
+
+| Version | Development milestone |
+| --- | --- |
+| V1.0 | Initial four-page ESP-IDF dashboard |
+| V1.1 | Gauge styling and page layout refinements |
+| V1.2 | Touch and refresh responsiveness |
+| V1.3 | Mirrored half-moon gauge layout |
+| V2.0 | Configurable gauge channels, colors and thresholds |
+| V2.1 | Gauge positioning and configuration control fixes |
+| V2.2 | Separate low/high warning and danger colors and ranges |
+| V3.0 | Bluetooth configuration through an Android browser |
+| V3.1 | Equal-diameter mirrored arcs |
+| V4.0 | Wi-Fi over-the-air firmware updates |
+| V4.1 | On-demand OTA with memory-saving display suspension |
+| V4.2 | Startup splash artwork and swipe-safe remote I/O controls |
+| V4.3 | Splash sizing and startup recovery fixes |
+| V4.4 | Instant page switching instead of swipe animations |
+| V5.0 | Initial MicroSquirt CAN dash broadcasting |
+| V5.1 | Perimeter arc layout and live CAN status |
+| V5.2 | Cleaner configuration page without CAN footer |
+| V5.3 | Per-gauge temperature and pressure unit conversions |
+| V6.0 | Expanded realtime CAN decoding, custom sensor mapping and injector duty |
+| V6.1 | Individual page font configuration and version metadata |
+| **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
+| **V6.3 (development)** | Prevent the startup white flash by holding the display dark until the splash is rendered; additional housekeeping pending |
+
+The [full changelog](firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
+
+## Roadmap
+
+### V6.3 — Housekeeping and reliability
+
+- [x] Establish a verified ESP-IDF v6.1 compilation and regression-test workflow.
+- [x] Use manual-only firmware builds so changes can be batched into a test revision.
+- [x] Implement and compile the dark-start splash sequence.
+- [ ] Confirm the white-flash fix on cold boot, OTA reboot and night brightness.
+- [ ] Clean up deprecated LVGL calls and review display/runtime stability.
+- [ ] Improve OTA and Bluetooth configuration security.
+- [ ] Archive accepted firmware versions with release notes and downloadable binaries.
+
+### V7.0 — CAN expansion
+
+- [ ] Evaluate whether the display ESP32 can serve as the CAN expansion controller, with appropriate protected external circuitry; confirm available pins, timing and electrical isolation requirements. Use a dedicated expansion node if the display cannot reliably support it.
+- [ ] Target up to 8 digital inputs, 8 digital outputs and 4 analog sensor inputs.
+- [ ] Keep the ECU authoritative for engine-related control decisions. Display ECU-confirmed states rather than assuming a command succeeded.
+- [ ] Develop CAN I/O and sensor calibration, stale-data handling, fault detection and safe output defaults.
+- [ ] Integrate oil pressure, oil temperature, fuel pressure and methanol pressure, subject to actual sensor and expansion hardware.
+- [ ] Add an optional headlight/dimming input for automatic day/night profile switching.
+
+The dash is intended for surface-level monitoring and expansion, not full tune editing or onboard datalogging. A separate Raspberry Pi running TunerStudio remains responsible for detailed logging and tuning.
+
+## Building and contributing
+
+This repository separates the public, accepted firmware on `main` from work in progress on version-specific development branches. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
+
+**Firmware compilation is manual-only.** Commit and push changes freely while developing a revision; the GitHub Actions workflow runs only when explicitly requested. When ready for testing:
+
+1. Open [Actions → ESP32-S3 firmware](https://github.com/SlickBro26/slickbro26.github.io/actions/workflows/build-firmware.yml).
+2. Select **Run workflow**, choose the desired branch and start the build.
+3. Confirm the regression tests, compilation and OTA image checks have passed.
+4. Download the versioned artifact, extract it and use the application binary for OTA testing.
+
+The workflow uses the official ESP-IDF v6.1 build environment and packages the application binary, SHA-256 checksum, build metadata and resolved dependency lock file (when available). GitHub Pages has its own independent deployment workflow; publishing documentation or the website is not a firmware build.
+
+A local development build can also be made from the `firmware/` directory using ESP-IDF v6.1:
+
+```sh
+idf.py set-target esp32s3
+idf.py build
+```
+
+See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade instructions.
+
+## Repository structure
+
+```text
+.
+├── README.md                  Project overview and roadmap
+├── index.html                 Live Bluetooth configuration interface
+├── legacy-v6.1.html           Previous Bluetooth interface
+├── firmware/
+│   ├── main/                  Dashboard, CAN, BLE, preferences and OTA
+│   ├── web/                   Matching Bluetooth frontend source
+│   ├── tests/                 Host regression tests
+│   ├── version.txt            Firmware application version
+│   ├── partitions.csv         OTA partition layout
+│   └── CHANGELOG.md           Detailed version history
+└── .github/workflows/
+    └── build-firmware.yml     On-demand firmware build
+```
+
+## Important limitations
+
+This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. The current Bluetooth interface is unauthenticated and the default OTA network password is publicly visible in the firmware source. Use it only in a trusted environment, with the vehicle parked, and verify readings against TunerStudio before relying on them.
+
+Built for an enthusiast's MicroSquirt-powered truck, with a focus on readable instrumentation, minimal dashboard clutter and straightforward configuration.

@@ -36,6 +36,21 @@ Park vehicle, maintain safe power, back up gauge configuration and ECU tune. Use
 | OTA | With gauge parked and stable power, enable OTA, ensure display/refresh suspends, upload valid app binary; cancel/reboot path works. Check logs for DMA/lock issues. |
 | Stability | Extended normal operation and repeated boot, monitor error logs, display locks and missed CAN frames. |
 
+## Owner-reported RC1 hardware validation — 2026-12-29
+
+The owner reports testing firmware identified as v6.3-rc.1 on the Waveshare dash in comparison with v6.2. **23/23 checklist items passed**, with no failures reported. All settings were retained during the update from v6.2; the cold-boot white flash fix worked perfectly.
+
+| Category | Passed checks |
+| --- | --- |
+| Startup and display (6/6) | Cold boot without white flash; repeated power cycles without freezing; correct splash image; instant page switching without tearing; matching arc fill directions; day/night brightness double-tap. |
+| Gauge functionality (8/8) | Correct CAN values compared with TunerStudio; custom CAN broadcast channels; per-gauge unit conversion; gauge smoothing; decimal precision and trailing zeros; custom names and unit positioning; warning, danger and conditional alarms; font sizing. |
+| Bluetooth configuration (4/4) | Connect and reconnect from phone; read and modify configuration; custom RGB color presets; settings retained after power cycle. |
+| OTA and reliability (5/5) | Enter OTA mode from configuration page; upload firmware successfully; normal reboot after updating; recover after interrupted CAN communication; no freezes during extended operation. |
+
+**Provenance:** the published v6.2 baseline is [v6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2), commit a51cce437cbc4f0a0435616f109e638f62dbdb04. The owner identified the tested candidate as v6.3-rc.1. At recording time GitHub has no release/tag with that name; the accessible successful V6.3 development workflow [52440360928](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52440360928) built commit cd3ad449a8b3b16c5c8b663128e1a8973cfaded0, which predates the closeout commit 4b9602ed3759bce5cdf971ceb4101475b8ef6c61. The exact flashed RC1 build commit and binary SHA-256 have not been supplied or independently matched; do not attribute these results to a particular source commit or publish an untested artifact on this basis.
+
+This is an owner-reported physical result, not an automated test run. Specific repetition counts, serial logs, independent AUX swipe cancellation, OTA cancellation/rollback, injected NVS failures and detailed alarm edge cases were not separately reported. Keep the more detailed checklist above for RC2 and subsequent candidate verification. Remaining code-review issues are open until fixed and verified.
+
 ## Release gates
 1. Review diff, tests, docs and compatibility. No full target build until owner approval.
 2. Manually run ESP32-S3 firmware workflow for exact development commit. Check host suite, SDK build/link, warnings, image and size.

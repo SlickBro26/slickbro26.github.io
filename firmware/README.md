@@ -1,4 +1,11 @@
-# MicroSquirt AMOLED Dash — V6.2
+# MicroSquirt AMOLED Dash — V6.3 (development)
+
+**V6.3 boot fix:** keep the CO5300 display dark during BSP startup, render the
+existing splash before enabling the panel, and restore the saved brightness
+profile. The BSP is pinned to the V6.2 CI-tested 3.0.2 version; the CMake patch
+compiles a generated copy and stops if upstream boot anchors change. No new
+BLE protocol or partition changes. V6.2 Bluetooth page remains compatible.
+Hardware confirmation is required on cold power-on and OTA reboot.
 
 ESP-IDF source for the **Waveshare ESP32-S3-Touch-AMOLED-1.75-B** 466×466
 display, with read-only CAN telemetry for MicroSquirt MS2/Extra 3.4.4.

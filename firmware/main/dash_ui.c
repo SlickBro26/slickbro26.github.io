@@ -21,6 +21,8 @@
 #define PI_F 3.14159265f
 
 extern const lv_image_dsc_t dash_splash_image;
+/* Provided by the build-time dark-start BSP patch. */
+extern esp_err_t dash_bsp_display_reveal(void);
 static lv_obj_t *screens[4];
 static lv_obj_t *splash_screen;
 static bool splash_visible = false;
@@ -804,7 +806,7 @@ void dash_ui_finish_splash(void)
     bsp_display_unlock();
 }
 
-void dash_ui_create(void)
+esp_err_t dash_ui_create(void)
 {
     C_BG = lv_color_hex(0x080D13);
     C_PANEL = lv_color_hex(0x26313D);
@@ -816,7 +818,12 @@ void dash_ui_create(void)
     C_RED = lv_color_hex(0xF05252);
 
     /* All LVGL calls must be protected from the BSP LVGL task. */
-    if (bsp_display_lock(1000) != ESP_OK) return;
+    esp_err_t err = ESP_ERR_TIMEOUT;
+    for (unsigned attempt = 0; attempt < 3; ++attempt) {
+        err = bsp_display_lock(1000);
+        if (err == ESP_OK) break;
+    }
+    if (err != ESP_OK) return err;
 
     /* Full 466x466 image stored in firmware flash. */
     splash_screen = lv_obj_create(NULL);
@@ -838,10 +845,17 @@ void dash_ui_create(void)
     building_page=3; build_screen4();
     enable_gauge_touch(screens[0]);enable_gauge_touch(screens[1]);
     apply_page_fonts();
-    apply_brightness();
     active_screen = 0;
 
+    /* The panel is still OFF. Render the complete splash before sending the
+       brightness/display-on commands; the SPI polling commands drain the
+       queued color transfers before revealing the panel. */
+    lv_obj_invalidate(splash_screen);
+    lv_refr_now(lv_display_get_default());
+    apply_brightness();
+    err = dash_bsp_display_reveal();
     bsp_display_unlock();
+    return err;
 }
 
 void dash_ui_update(void)

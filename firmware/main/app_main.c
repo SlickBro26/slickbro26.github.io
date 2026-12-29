@@ -37,7 +37,11 @@ void app_main(void)
     }
 
     ESP_LOGI(TAG, "Display initialized: 466x466");
-    dash_ui_create();
+    esp_err_t ui_err = dash_ui_create();
+    if (ui_err != ESP_OK) {
+        ESP_LOGE(TAG, "Dash startup failed: %s", esp_err_to_name(ui_err));
+        return;
+    }
     /* Main-task-controlled splash timeout avoids a stalled LVGL timer. */
     vTaskDelay(pdMS_TO_TICKS(1500));
     dash_ui_finish_splash();

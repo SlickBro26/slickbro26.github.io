@@ -1,0 +1,39 @@
+name: Publish firmware release
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful ESP32-S3 firmware workflow run ID
+        required: true
+        type: string
+      release_tag:
+        description: Exact firmware version tag (e.g. v6.2 or v6.3-rc.1)
+        required: true
+        type: string
+      release_notes:
+        description: Optional summary of changes or hardware test status
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: firmware-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout release tooling
+        uses: actions/checkout@v4
+      - name: Verify and publish existing firmware artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: bash .github/scripts/publish-firmware-release.sh

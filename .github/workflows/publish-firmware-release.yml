@@ -1,8 +1,5 @@
 name: Publish firmware release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/publish-firmware-release.yml']
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -28,7 +25,6 @@ concurrency:
 
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Bootstrap V6.2 release from verified artifact'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,8 +33,7 @@ jobs:
       - name: Verify and publish existing firmware artifact
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_RUN_ID: ${{ github.event_name == 'push' && '52438563408' || inputs.build_run_id }}
-          RELEASE_TAG: ${{ github.event_name == 'push' && 'v6.2' || inputs.release_tag }}
-          RELEASE_NOTES: >-
-            ${{ github.event_name == 'push' && 'V6.2 baseline: configurable smoothing, precision, names and unit placement; independent color states, conditional alarms, RGB palette, day/night brightness and matching Bluetooth configuration. Hardware validation is still ongoing.' || inputs.release_notes }}
+          BUILD_RUN_ID: ${{ inputs.build_run_id }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: bash .github/scripts/publish-firmware-release.sh

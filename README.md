@@ -2,13 +2,13 @@
 
 A compact, configurable digital dashboard for MicroSquirt-powered vehicles, built for the round **Waveshare ESP32-S3-Touch-AMOLED-1.75-B** display. The goal is to replace a collection of separate aftermarket gauges with a single, easy-to-read instrument that can also serve as a future CAN I/O interface.
 
-[Bluetooth configuration](https://slickbro26.github.io/) · [Firmware documentation](firmware/README.md) · [CAN setup](firmware/README_V15.md) · [Builds](https://github.com/SlickBro26/slickbro26.github.io/actions) · [Development history](firmware/CHANGELOG.md)
+[Bluetooth configuration](https://slickbro26.github.io/) · [Firmware documentation](firmware/README.md) · [CAN setup](firmware/README_V15.md) · [Builds](https://github.com/SlickBro26/slickbro26.github.io/actions) · [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) · [Development history](firmware/CHANGELOG.md)
 
 ## Project status
 
 | | Version | Status |
 | --- | --- | --- |
-| Main branch | **V6.2** | Successfully compiled with ESP-IDF v6.1; physical validation ongoing |
+| Main branch | **[V6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2)** | Published compiled baseline; physical validation ongoing |
 | [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | Boot-display fix compiled; further housekeeping and hardware testing pending |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
@@ -62,7 +62,7 @@ The previous V6.1 configuration interface is [retained separately](https://slick
 
 Wi-Fi OTA is enabled only when requested from page 4. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
 
-For a device with the existing OTA partition layout, download the application binary from a successful build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
+For a device with the existing OTA partition layout, download the standalone application binary from [GitHub Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) or a successful development build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
 
 ## Hardware and firmware
 
@@ -121,7 +121,7 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [ ] Confirm the white-flash fix on cold boot, OTA reboot and night brightness.
 - [ ] Clean up deprecated LVGL calls and review display/runtime stability.
 - [ ] Improve OTA and Bluetooth configuration security.
-- [ ] Archive accepted firmware versions with release notes and downloadable binaries.
+- [x] Establish a manual release workflow and publish the V6.2 baseline with release notes and a standalone binary.
 
 ### V7.0 — CAN expansion
 
@@ -147,6 +147,8 @@ This repository separates the public, accepted firmware on `main` from work in p
 
 The workflow uses the official ESP-IDF v6.1 build environment and packages the application binary, SHA-256 checksum, build metadata and resolved dependency lock file (when available). GitHub Pages has its own independent deployment workflow; publishing documentation or the website is not a firmware build.
 
+**Release publishing is also manual-only.** After a successful build, open [Actions → Publish firmware release](https://github.com/SlickBro26/slickbro26.github.io/actions/workflows/publish-firmware-release.yml), choose Run workflow, enter the firmware build run ID and matching tag (e.g. `v6.2` for an official release or `v6.3-rc.1` for a release candidate). The workflow retrieves and verifies the existing binary, creates the tag at the exact compiled commit, and attaches the binary and verification files to the GitHub release without recompiling. It refuses to overwrite an existing tag. Download the raw `.bin` directly from [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases).
+
 A local development build can also be made from the `firmware/` directory using ESP-IDF v6.1:
 
 ```sh
@@ -170,8 +172,11 @@ See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade i
 │   ├── version.txt            Firmware application version
 │   ├── partitions.csv         OTA partition layout
 │   └── CHANGELOG.md           Detailed version history
-└── .github/workflows/
-    └── build-firmware.yml     On-demand firmware build
+└── .github/
+    ├── workflows/
+    │   ├── build-firmware.yml           On-demand firmware build
+    │   └── publish-firmware-release.yml  On-demand release from existing build
+    └── scripts/publish-firmware-release.sh  Release validation and publishing
 ```
 
 ## Important limitations

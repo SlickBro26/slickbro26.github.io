@@ -56,7 +56,7 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-The previous V6.1 configuration interface is [retained separately](https://slickbro26.github.io/legacy-v6.1.html).
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The live webpage now matches V6.3 RC2, including its pairing and OTA password controls. Updating the webpage does not constitute a firmware release.
 
 ### Firmware updates
 
@@ -164,7 +164,6 @@ See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade i
 .
 ├── README.md                  Project overview and roadmap
 ├── index.html                 Live Bluetooth configuration interface
-├── legacy-v6.1.html           Previous Bluetooth interface
 ├── firmware/
 │   ├── main/                  Dashboard, CAN, BLE, preferences and OTA
 │   ├── web/                   Matching Bluetooth frontend source

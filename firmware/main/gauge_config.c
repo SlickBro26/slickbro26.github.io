@@ -170,21 +170,43 @@ void gauge_config_set(unsigned slot,const gauge_config_t *in)
     if(slot>=GAUGE_SLOTS || !in)return;
     portENTER_CRITICAL(&config_mux);gauge_settings[slot]=*in;config_dirty=true;portEXIT_CRITICAL(&config_mux);
 }
-void gauge_config_save(void)
-{
-    gauge_config_t snapshot[GAUGE_SLOTS];
+bool gauge_config_take_snapshot(gauge_config_t *snapshot) {
     portENTER_CRITICAL(&config_mux);
     bool pending=config_dirty;
-    if(pending){memcpy(snapshot,gauge_settings,sizeof(snapshot));config_dirty=false;}
+    memcpy(snapshot,gauge_settings,sizeof(gauge_settings));config_dirty=false;
     portEXIT_CRITICAL(&config_mux);
-    if(!pending)return;
+    return pending;
+}
+void gauge_config_retry(void) {
+    portENTER_CRITICAL(&config_mux);config_dirty=true;portEXIT_CRITICAL(&config_mux);
+}
+bool gauge_config_store_snapshot(const gauge_config_t *snapshot) {
     nvs_handle_t handle;
     bool ok=false;
-    if(nvs_open("dash_gauges", NVS_READWRITE, &handle)==ESP_OK) {
-        ok=nvs_set_blob(handle,"slots_v3",snapshot,sizeof(snapshot))==ESP_OK && nvs_commit(handle)==ESP_OK;
+    if(nvs_open("dash_gauges",NVS_READWRITE,&handle)==ESP_OK) {
+        ok=nvs_set_blob(handle,"slots_v3",snapshot,sizeof(gauge_settings))==ESP_OK && nvs_commit(handle)==ESP_OK;
         nvs_close(handle);
     }
-    if(!ok){portENTER_CRITICAL(&config_mux);config_dirty=true;portEXIT_CRITICAL(&config_mux);}
+    return ok;
+}
+bool gauge_config_save(void) {
+    gauge_config_t snapshot[GAUGE_SLOTS];
+    if(!gauge_config_take_snapshot(snapshot))return true;
+    bool ok=gauge_config_store_snapshot(snapshot);
+    if(!ok)gauge_config_retry();
+    return ok;
+}
+bool gauge_config_snapshot_valid(const gauge_config_t *slots) {
+    for(unsigned i=0;i<GAUGE_SLOTS;i++){
+        const gauge_config_t *c=&slots[i];
+        if(c->channel>=GAUGE_CHANNEL_COUNT || c->normal_color>=16 || c->warn_low_color>=16 ||
+           c->danger_low_color>=16 || c->warn_high_color>=16 || c->danger_high_color>=16 ||
+           !isfinite(c->min_value) || !isfinite(c->max_value) || c->max_value<=c->min_value ||
+           !isfinite(c->warn_low) || !isfinite(c->danger_low) || !isfinite(c->warn_high) ||
+           !isfinite(c->danger_high) || c->alternate_unit>1 ||
+           (c->alternate_unit && !gauge_has_alternate(c->channel)))return false;
+    }
+    return true;
 }
 
 typedef struct {

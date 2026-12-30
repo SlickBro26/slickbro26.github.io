@@ -11,7 +11,10 @@ Run from firmware: bash tests/run_host_tests.sh (C11 compiler, Node.js, Python 3
 - test_units.c — slot unit conversion and limits.
 - test_preferences.c — NVS migration, aliases, RGB, smoothing, precision, brightness, conditions, delay, grace, hysteresis, missing data and timer wrap.
 - test_page_fonts.c — packet validation, defaults, independent sizes, persistence and retries after NVS open/set/commit failure.
-- test_web.js — mocked DOM/GATT script, packets, palette, drafts, fonts and mapping.
+- test_web.js — mocked DOM/GATT script, packets, palette, drafts, fonts, mapping, grouped RC2 writes, flash acknowledgement / timeout and password validation.
+- test_rc2.c — NVS open/set/commit failure injection, latest edit wins, coherent custom sensor snapshot, interrupted paired-record save journal replay, credential generation/recovery/validation, grouped gauge validation, padding, BLE session isolation, OTA deadlines and failure-order checks.
+- test_padding.c — exact regression for padding and unused string bytes falsely resetting EMA and alarm timers; fails against original source and passes on RC2.
+- test_rc2_contract.py — source-level integration guards for security flags, OTA order, reboot handling, workflow/lockfile and mirrored web files.
 - test_blank_boot.py — runs actual CMake patch on a synthetic BSP input; verifies dark commands and rejection of missing or duplicate anchors. It cannot prove panel output.
 - test_web_browser.js — separate Playwright/Chromium mobile DOM + fake GATT test; run from firmware with Node + Playwright and installed Chromium (optional CHROMIUM_PATH). Not in default suite; real Bluetooth remains hardware-only.
 
@@ -54,6 +57,23 @@ This is an owner-reported physical result, not an automated test run. Specific r
 ## Release gates
 1. Review diff, tests, docs and compatibility. No full target build until owner approval.
 2. Manually run ESP32-S3 firmware workflow for exact development commit. Check host suite, SDK build/link, warnings, image and size.
-3. Publish vX.Y-rc.N from that successful artifact using manual release workflow. Record checksum. Do not rebuild simply to publish.
+3. Label development builds rc.N in the manually dispatched Actions workflow; retain artifact and checksum. Do not publish RC GitHub releases. Record exact run, commit and binary checksum.
 4. Owner performs physical tests and reports results; fix regressions with new tests; rebuild only after approval.
-5. Merge accepted changes into main only with permission. Publish final tag from the exact tested build; release notes distinguish software and hardware checks. If merge alters code, retest relevant behavior. Do not overwrite a tag or a previous binary.
+5. Merge accepted changes into main only with permission. Publish final stable tag from the exact tested build; release notes distinguish software and hardware checks. If merge alters code, retest relevant behavior. Do not overwrite a tag or a previous binary.
+
+
+## RC2 additional bench acceptance (pending)
+
+Use the new candidate artifact, not an earlier binary. Repeat all 23 owner checklist checks, including upgrade settings retention and cold boot. Record actual build SHA and checksum.
+
+| Test | Pass criterion |
+| --- | --- |
+| New BLE pairing | On pages 1–3 an unpaired connection cannot access settings and no passcode interrupts the gauge. Open page 4, connect Chrome, enter displayed code in Android prompt. Incorrect code / unauthenticated GATT read/write rejected. Correct code works; reconnect prompts again, including after phone Bluetooth toggle. |
+| Grouped edit and second client | Set a channel, name, smoothing, thresholds and both conditions together; read them back and power-cycle after Saved to flash. Second phone cannot change selectors or write during first session; disconnect does not leave stale selector. |
+| Password provisioning | Under Display > Security, reveal the unique password, verify the old shared default does not connect, change to a valid password and wait for Saved to flash. Reboot, read it back, join OTA using that password. Repeat after another OTA. Keep password private. |
+| OTA handoff | On page 4 tap ENABLE OTA. Display goes dark without white flash, DMA errors or lock error; Wi-Fi comes up only after blanking. Simulate failed lock or save on a bench/debug build; Wi-Fi must stay off and UI remains usable. |
+| OTA interruption | Parked with stable power; begin upload, disconnect PC Wi-Fi, then reconnect. After 15 seconds without progress the upload aborts and can be retried. Invalid/oversize application must not install. |
+| OTA normal/cancel/idle | Successful upload selects valid app and reboots; POST cancel restarts without flashing; inactivity for 10 minutes exits OTA. Power off only after save/update has finished. Validate rollback on a dedicated bench with a deliberately failed candidate, not on a running vehicle. |
+| Dependency and warnings | Approved target build must pass exact lockfile check, all host tests including CMake fixture and produce no new project-source warnings. Inspect current compiler output; no claim about warnings before target build. |
+
+Host tests cannot exercise physical LCD DMA/lock behavior, pairing, flash wear, actual NVS power-loss behavior, Wi-Fi radio or bootloader rollback. Optional mobile DOM test also needs Chromium; run it when its executable is installed. Recovery-journal replay is verified using stubbed storage interruptions, not physical power cuts. Settings changed before a journal commits are not guaranteed durable; never downgrade mid-save.

@@ -32,3 +32,8 @@ On page 4, ENABLE OTA requests a main-task handoff; it saves settings, attempts 
 
 ## Persistence
 Base gauge slots: dash_gauges/slots_v3 with slots_v2 and slots_v1 migration. Custom mapping and injection events: dash_gauges/can_custom_v1 and inj_events_v1. Advanced preferences: dash_prefs/prefs_v1. Page fonts: dash_ui/fonts_v1. Preserve serialized sizes and indices; use versioned migration for changes. V6.3 adds retry after transient font NVS failures.
+
+
+## RC2 reliability changes
+
+App main is the sole normal settings writer and OTA reboot owner; BLE callbacks validate and apply RAM changes, then expose flash commit status. Paired legacy gauge/preferences and CAN/injector records use temporary NVS recovery journals. A valid journal is replayed at boot and removed only after both legacy mirrors commit; one-record changes retain their existing storage path. The gauge bundle and render snapshot use the same lock order (preferences then gauge settings), without NVS or LVGL calls in the critical section. BLE selectors live in a single authenticated connection; pairing code is presented by the LVGL task's lock-protected UI update, never from the BLE stack. OTA preflight gates writes, requires successful persistence and a rendered blank frame before Wi-Fi starts, and polls a bounded OTA state machine from the main task. No new CAN transmit path, sensor channels or vehicle output functionality.

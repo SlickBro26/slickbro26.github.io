@@ -1,6 +1,4 @@
-/* BLE gauge configuration, ESP-IDF NimBLE, protocol v2.
- * Testing only: writes are not authenticated. Do not expose safety-critical controls.
- */
+/* BLE gauge configuration, ESP-IDF NimBLE. Authenticated/encrypted links only. */
 #include <string.h>
 #include <math.h>
 #include <stdint.h>
@@ -12,6 +10,8 @@
 #include "host/ble_uuid.h"
 #include "host/ble_gatt.h"
 #include "host/ble_gap.h"
+#include "host/ble_sm.h"
+#include "esp_random.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
@@ -19,12 +19,15 @@
 #include "page_fonts.h"
 #include "dash_preferences.h"
 #include "ble_config.h"
+#include "ble_session.h"
+#include "ota_credentials.h"
+#include "settings_sync.h"
 
 static const char *TAG = "dash_ble";
-static uint8_t selected_slot;
+static ble_session_t session;
 static uint8_t addr_type;
-static atomic_bool custom_dirty;
-static uint8_t selected_custom;
+static atomic_bool paused,pairing_allowed;
+static atomic_uint accesses, pairing_code;
 static atomic_bool ui_dirty;
 
 /* Custom 128-bit service and characteristics, identical in web/index.html. */
@@ -40,6 +43,10 @@ static const ble_uuid128_t engine_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x
 /* V6.1 independent page font characteristic; existing protocol untouched. */
 static const ble_uuid128_t prefs_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x17,0x00,0x00,0xa1);
 static const ble_uuid128_t fonts_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x16,0x00,0x00,0xa1);
+
+static const ble_uuid128_t bundle_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x18,0x00,0x00,0xa1);
+static const ble_uuid128_t password_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x19,0x00,0x00,0xa1);
+static const ble_uuid128_t save_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1a,0x00,0x00,0xa1);
 
 /* Binary little-endian packet, exactly 34 bytes:
    version, slot, channel, normal, warnLow, dangerLow, warnHigh, dangerHigh,
@@ -67,13 +74,20 @@ static bool valid(const uint8_t *b)
     float f[6]; for(int i=0;i<6;i++){ f[i]=get_float(b+10+4*i); if(!isfinite(f[i]) || fabsf(f[i])>1000000.0f) return false; }
     return f[0]<f[1] && f[3]<=f[2] && f[4]<=f[5];
 }
+static void decode_base(const uint8_t *b,gauge_config_t *c) {
+    *c=(gauge_config_t){.channel=b[2],.alternate_unit=b[9],.normal_color=b[3],
+        .warn_low_color=b[4],.danger_low_color=b[5],.warn_high_color=b[6],.danger_high_color=b[7],
+        .low_enabled=(b[8]&1)!=0,.high_enabled=(b[8]&2)!=0,
+        .min_value=get_float(b+10),.max_value=get_float(b+14),.warn_low=get_float(b+18),
+        .danger_low=get_float(b+22),.warn_high=get_float(b+26),.danger_high=get_float(b+30)};
+}
 static int slot_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
     (void)conn;(void)attr;(void)arg;
-    if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR) return os_mbuf_append(ctxt->om,&selected_slot,1)==0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
+    if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR) return os_mbuf_append(ctxt->om,&session.slot,1)==0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR) {
         uint8_t slot; if(OS_MBUF_PKTLEN(ctxt->om)!=1 || ble_hs_mbuf_to_flat(ctxt->om,&slot,1,NULL)!=0 || slot>=GAUGE_SLOTS) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
-        selected_slot=slot; return 0;
+        session.slot=slot; return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
 }
@@ -81,24 +95,17 @@ static int data_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
 {
     (void)conn;(void)attr;(void)arg;
     if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR) {
-        uint8_t b[PACKET_LEN]; pack(b,selected_slot);
+        uint8_t b[PACKET_LEN]; pack(b,session.slot);
         return os_mbuf_append(ctxt->om,b,sizeof(b))==0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
     }
     if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR) {
         uint8_t b[PACKET_LEN];
         if(OS_MBUF_PKTLEN(ctxt->om)!=PACKET_LEN || ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
-        if(!valid(b) || b[1]!=selected_slot) return BLE_ATT_ERR_UNLIKELY;
-        gauge_config_t before, copy; gauge_config_get(selected_slot,&before);copy=before;
-        gauge_config_t *c=&copy;
-        c->channel=b[2];c->alternate_unit=b[9];c->normal_color=b[3];c->warn_low_color=b[4];c->danger_low_color=b[5];c->warn_high_color=b[6];c->danger_high_color=b[7];
-        c->low_enabled=(b[8]&1)!=0;c->high_enabled=(b[8]&2)!=0;
-        c->min_value=get_float(b+10);c->max_value=get_float(b+14);
-        c->warn_low=get_float(b+18);c->danger_low=get_float(b+22);
-        c->warn_high=get_float(b+26);c->danger_high=get_float(b+30);
-        if(before.channel!=c->channel) dash_prefs_reset_alarms(selected_slot);
-        else dash_prefs_unit_changed(selected_slot,&before,c);
-        gauge_config_set(selected_slot,c);
-        ui_dirty=true; /* NVS writes are deferred to app_main. */
+        if(!valid(b) || b[1]!=session.slot) return BLE_ATT_ERR_UNLIKELY;
+        gauge_config_t copy;
+        gauge_config_t *c=&copy;decode_base(b,c);
+        dash_config_edit_slot(session.slot,c);
+        settings_changed();ui_dirty=true; /* NVS writes are deferred to app_main. */
         return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
@@ -113,8 +120,8 @@ static int custom_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt
     (void)conn;(void)attr;(void)arg;
     if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR) {
         custom_sensor_cfg_t c;
-        if(!ecu_custom_get(selected_custom,&c)) return BLE_ATT_ERR_UNLIKELY;
-        uint8_t b[CUSTOM_PACKET_LEN]={1,selected_custom,c.flags,c.width,c.offset,0,
+        if(!ecu_custom_get(session.custom,&c)) return BLE_ATT_ERR_UNLIKELY;
+        uint8_t b[CUSTOM_PACKET_LEN]={1,session.custom,c.flags,c.width,c.offset,0,
             (uint8_t)c.id,(uint8_t)(c.id>>8)};
         put_float(b+8,c.multiplier);put_float(b+12,c.add);
         return os_mbuf_append(ctxt->om,b,sizeof(b))==0 ? 0 : BLE_ATT_ERR_INSUFFICIENT_RES;
@@ -126,13 +133,13 @@ static int custom_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt
         if(ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0) return BLE_ATT_ERR_UNLIKELY;
         if(n==1) {
             if(b[0]>=CUSTOM_SENSOR_COUNT) return BLE_ATT_ERR_UNLIKELY;
-            selected_custom=b[0];return 0;
+            session.custom=b[0];return 0;
         }
-        if(b[0]!=1 || b[1]!=selected_custom || b[5]!=0) return BLE_ATT_ERR_UNLIKELY;
+        if(b[0]!=1 || b[1]!=session.custom || b[5]!=0) return BLE_ATT_ERR_UNLIKELY;
         custom_sensor_cfg_t c={.id=(uint16_t)(b[6]|(b[7]<<8)),.offset=b[4],.width=b[3],.flags=b[2],
             .multiplier=get_float(b+8),.add=get_float(b+12)};
         if(!ecu_custom_set(b[1],&c)) return BLE_ATT_ERR_UNLIKELY;
-        custom_dirty=true;
+        settings_changed();
         return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
@@ -150,7 +157,7 @@ static int engine_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt
         if(OS_MBUF_PKTLEN(ctxt->om)!=sizeof(b) || ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0)
             return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
         if(!ecu_injection_events_set(get_float(b))) return BLE_ATT_ERR_UNLIKELY;
-        custom_dirty=true;return 0;
+        settings_changed();return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
 }
@@ -167,18 +174,18 @@ static int fonts_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
         if(OS_MBUF_PKTLEN(ctxt->om)!=sizeof(b) || ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0)
             return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
         if(!page_fonts_unpack(b,sizeof(b))) return BLE_ATT_ERR_UNLIKELY;
-        return 0;
+        settings_changed();return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
 }
 /* V6.2 multiplexed preference characteristic. Two bytes select kind/index;
  * subsequent reads/writes use an explicitly versioned record. */
-static uint8_t pref_kind,pref_index;
+
 static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
     (void)conn;(void)attr;(void)arg;
     uint8_t b[PREF_PACKET_MAX];
     if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR){
-        unsigned n=dash_prefs_pack(pref_kind,pref_index,b);
+        unsigned n=dash_prefs_pack(session.kind,session.index,b);
         return n && os_mbuf_append(ctxt->om,b,n)==0?0:BLE_ATT_ERR_UNLIKELY;
     }
     if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR){
@@ -187,21 +194,82 @@ static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
         if(n==2){
             uint8_t kind=b[0],index=b[1];
             if(!dash_prefs_pack(kind,index,b))return BLE_ATT_ERR_UNLIKELY;
-            pref_kind=kind;pref_index=index;return 0;
+            session.kind=kind;session.index=index;return 0;
         }
-        if(b[1]!=pref_kind || b[2]!=pref_index || !dash_prefs_unpack(b,n))return BLE_ATT_ERR_UNLIKELY;
-        ui_dirty=true;return 0;
+        if(b[1]!=session.kind || b[2]!=session.index || !dash_prefs_unpack(b,n))return BLE_ATT_ERR_UNLIKELY;
+        settings_changed();ui_dirty=true;return 0;
     }
     return BLE_ATT_ERR_UNLIKELY;
 }
+/* A complete gauge edit in one ATT write, validated before touching the live model. */
+#define BUNDLE_LEN (PACKET_LEN+22+25+25)
+static int bundle_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    (void)conn;(void)attr;(void)arg;
+    uint8_t b[BUNDLE_LEN];gauge_config_t cfg;
+    if(ctxt->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || OS_MBUF_PKTLEN(ctxt->om)!=sizeof(b) ||
+       ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    if(!valid(b))return BLE_ATT_ERR_UNLIKELY;
+    decode_base(b,&cfg);
+    if(!dash_gauge_bundle_apply(b[1],&cfg,b+34,b+56,b+81))return BLE_ATT_ERR_UNLIKELY;
+    settings_changed();ui_dirty=true;return 0;
+}
+static int password_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    (void)conn;(void)attr;(void)arg;
+    char password[OTA_PASSWORD_MAX+1];
+    if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR){
+        if(!ota_password_get(password)) return BLE_ATT_ERR_UNLIKELY;
+        return os_mbuf_append(ctxt->om,password,strlen(password))==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR){
+        unsigned n=OS_MBUF_PKTLEN(ctxt->om);
+        if(n>OTA_PASSWORD_MAX || ble_hs_mbuf_to_flat(ctxt->om,password,sizeof(password),NULL)!=0 ||
+           !ota_password_set((const uint8_t*)password,n))return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        settings_changed();return 0;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
+}
+static int save_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    (void)conn;(void)attr;(void)arg;
+    if(ctxt->op!=BLE_GATT_ACCESS_OP_READ_CHR)return BLE_ATT_ERR_UNLIKELY;
+    uint8_t status=settings_status();
+    return os_mbuf_append(ctxt->om,&status,1)==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+}
+/* Defense in depth: GATT flags request pairing; handlers also reject an
+ * unauthenticated connection and prevent operations during the OTA handoff. */
+typedef int (*access_fn)(uint16_t,uint16_t,struct ble_gatt_access_ctxt*,void*);
+static int guarded(access_fn fn,uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    atomic_fetch_add(&accesses,1);
+    struct ble_gap_conn_desc desc;
+    int rc=BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    if(ble_gap_conn_find(conn,&desc)==0 &&
+       ble_session_allowed(&session,conn,desc.sec_state.encrypted,desc.sec_state.authenticated,atomic_load(&paused)))
+        rc=fn(conn,attr,ctxt,arg);
+    atomic_fetch_sub(&accesses,1);
+    return rc;
+}
+#define WRAP(name) static int name##_guard(uint16_t c,uint16_t a,struct ble_gatt_access_ctxt *x,void *p){return guarded(name##_access,c,a,x,p);}
+WRAP(slot)
+WRAP(data)
+WRAP(custom)
+WRAP(engine)
+WRAP(fonts)
+WRAP(prefs)
+WRAP(bundle)
+WRAP(password)
+WRAP(save)
+#define SEC_READ (BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_READ_ENC|BLE_GATT_CHR_F_READ_AUTHEN)
+#define SEC_WRITE (BLE_GATT_CHR_F_WRITE|BLE_GATT_CHR_F_WRITE_ENC|BLE_GATT_CHR_F_WRITE_AUTHEN)
 static const struct ble_gatt_svc_def services[]={
     {.type=BLE_GATT_SVC_TYPE_PRIMARY,.uuid=&svc_uuid.u,.characteristics=(struct ble_gatt_chr_def[]){
-        {.uuid=&slot_uuid.u,.access_cb=slot_access,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_WRITE},
-        {.uuid=&data_uuid.u,.access_cb=data_access,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_WRITE},
-        {.uuid=&custom_uuid.u,.access_cb=custom_access,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_WRITE},
-        {.uuid=&engine_uuid.u,.access_cb=engine_access,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_WRITE},
-        {.uuid=&fonts_uuid.u,.access_cb=fonts_access,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_WRITE},
-        {.uuid=&prefs_uuid.u,.access_cb=prefs_access,.flags=BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_WRITE},
+        {.uuid=&slot_uuid.u,.access_cb=slot_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&data_uuid.u,.access_cb=data_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&custom_uuid.u,.access_cb=custom_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&engine_uuid.u,.access_cb=engine_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&fonts_uuid.u,.access_cb=fonts_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&prefs_uuid.u,.access_cb=prefs_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&bundle_uuid.u,.access_cb=bundle_guard,.flags=SEC_WRITE},
+        {.uuid=&password_uuid.u,.access_cb=password_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&save_uuid.u,.access_cb=save_guard,.flags=SEC_READ},
         {0}
     }}, {0}
 };
@@ -209,11 +277,41 @@ static void advertise(void);
 static int gap_event(struct ble_gap_event *event,void *arg)
 {
     (void)arg;
-    if(event->type==BLE_GAP_EVENT_DISCONNECT || event->type==BLE_GAP_EVENT_ADV_COMPLETE) advertise();
+    switch(event->type){
+    case BLE_GAP_EVENT_CONNECT:
+        if(event->connect.status!=0){advertise();break;}
+        if(!ble_session_connect(&session,event->connect.conn_handle) || atomic_load(&paused))
+            ble_gap_terminate(event->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+        break;
+    case BLE_GAP_EVENT_DISCONNECT:
+        if(session.connected && session.conn==event->disconnect.conn.conn_handle){
+            ble_session_reset(&session);atomic_store(&pairing_code,0);
+        }
+        advertise();break;
+    case BLE_GAP_EVENT_ADV_COMPLETE: advertise();break;
+    case BLE_GAP_EVENT_PASSKEY_ACTION:
+        if(event->passkey.params.action==BLE_SM_IOACT_DISP && session.connected &&
+           event->passkey.conn_handle==session.conn && atomic_load(&pairing_allowed) && !atomic_load(&paused)){
+            struct ble_sm_io io={0};io.action=BLE_SM_IOACT_DISP;
+            io.passkey=100000U+esp_random()%900000U;
+            atomic_store(&pairing_code,io.passkey);
+            if(ble_sm_inject_io(session.conn,&io)==0) break;
+        }
+        atomic_store(&pairing_code,0);
+        ble_gap_terminate(event->passkey.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+        break;
+    case BLE_GAP_EVENT_ENC_CHANGE:
+        atomic_store(&pairing_code,0);
+        if(event->enc_change.status!=0)
+            ble_gap_terminate(event->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+        break;
+    default:break;
+    }
     return 0;
 }
 static void advertise(void)
 {
+    if(session.connected) return;
     struct ble_hs_adv_fields fields={0};
     fields.flags=BLE_HS_ADV_F_DISC_GEN|BLE_HS_ADV_F_BREDR_UNSUP;
     const char *name="MicroSquirt Dash";
@@ -230,20 +328,24 @@ static void on_sync(void)
     if(rc==0) advertise(); else ESP_LOGE(TAG,"BLE address failed: %d",rc);
 }
 static void host_task(void *arg) { (void)arg; nimble_port_run(); nimble_port_freertos_deinit(); }
-static void save_task(void *arg)
-{
-    (void)arg;
-    while(1){vTaskDelay(pdMS_TO_TICKS(400));if(atomic_exchange(&custom_dirty,false)){ecu_custom_save();}}
-}
 void ble_config_start(void)
 {
     int rc=nimble_port_init();
     if(rc!=0){ESP_LOGE(TAG,"NimBLE init failed: %d",rc);return;}
+    ota_credentials_init();
     ble_hs_cfg.sync_cb=on_sync;
+    ble_hs_cfg.sm_io_cap=BLE_HS_IO_DISPLAY_ONLY;
+    ble_hs_cfg.sm_mitm=1;
+    ble_hs_cfg.sm_sc=1;
+    ble_hs_cfg.sm_bonding=0; /* Fresh authenticated pairing for every connection. */
     rc=ble_gatts_count_cfg(services);if(rc==0) rc=ble_gatts_add_svcs(services);
     if(rc){ESP_LOGE(TAG,"GATT init failed: %d",rc);return;}
-    xTaskCreate(save_task,"ble_save",3072,NULL,3,NULL);
     nimble_port_freertos_init(host_task);
 }
 
 bool ble_config_take_update(void) { return atomic_exchange(&ui_dirty,false); }
+
+uint32_t ble_config_pairing_code(void){return atomic_load(&pairing_code);}
+void ble_config_allow_pairing(bool allow){atomic_store(&pairing_allowed,allow);if(!allow)atomic_store(&pairing_code,0);}
+void ble_config_pause(bool pause){atomic_store(&paused,pause);if(pause)atomic_store(&pairing_code,0);}
+bool ble_config_idle(void){return atomic_load(&accesses)==0;}

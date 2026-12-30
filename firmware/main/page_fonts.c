@@ -66,13 +66,13 @@ void page_fonts_pack(uint8_t *packet) {
 bool page_fonts_unpack(const uint8_t *p,unsigned length) {
     return p && length==PAGE_FONT_PACKET_LEN && p[0]==PAGE_FONT_PACKET_VERSION && page_fonts_replace(p+1);
 }
-void page_fonts_save_pending(void) {
+bool page_fonts_save_pending(void) {
     uint8_t snapshot[DASH_PAGE_COUNT];
     portENTER_CRITICAL(&mux);
     bool pending=dirty;
     if (pending) {memcpy(snapshot,levels,sizeof(snapshot));dirty=false;}
     portEXIT_CRITICAL(&mux);
-    if (!pending) return;
+    if (!pending) return true;
     nvs_handle_t h;
     bool ok=false;
     if (nvs_open("dash_ui",NVS_READWRITE,&h)==ESP_OK) {
@@ -81,4 +81,5 @@ void page_fonts_save_pending(void) {
     }
     /* Retry the latest in-memory settings on the next main-task iteration. */
     if(!ok){portENTER_CRITICAL(&mux);dirty=true;portEXIT_CRITICAL(&mux);}
+    return ok;
 }

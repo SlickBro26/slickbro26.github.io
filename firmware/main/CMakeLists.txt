@@ -7,12 +7,16 @@ idf_component_register(
         "dash_preferences.c"
         "page_fonts.c"
         "ble_config.c"
+        "ble_session.c"
         "wifi_ota.c"
+        "ota_policy.c"
+        "ota_credentials.c"
+        "settings_sync.c"
         "ecu_data.c"
         "custom_sensors.c"
         "can_interface.c"
         "remote_io.c"
     EMBED_FILES "splash.rgb565"
     INCLUDE_DIRS "."
-    REQUIRES driver esp_driver_gpio esp_driver_twai esp_timer esp32_s3_touch_amoled_1_75 lvgl nvs_flash bt esp_wifi esp_netif esp_event esp_http_server app_update esp_partition esp_app_format
+    REQUIRES driver esp_driver_gpio esp_driver_twai esp_timer esp32_s3_touch_amoled_1_75 lvgl nvs_flash bt esp_wifi esp_netif esp_event esp_http_server app_update esp_partition esp_app_format esp_hw_support
 )

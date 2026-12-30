@@ -34,3 +34,10 @@ are not additional releases.
 Firmware project version comes from version.txt using ESP-IDF's project version
 mechanism. Update the file, changelog and package filename together for each
 future release; the boot log prints the embedded application version.
+
+
+### V6.3 RC2 development (not built or released)
+- Single main-task settings writer, custom CAN / injector save retry and flash save acknowledgment.
+- Authenticated Bluetooth pairing with on-screen passcode, session-scoped selectors, full grouped gauge edits and device-specific OTA password.
+- OTA preflight and blanking checks, bounded uploads, idle exit, main-task reboot and pending-image rejection on UI startup failure.
+- Field-wise runtime comparisons, lockfile from successful V6.3 build, regression tests. Development candidates remain Actions artifacts; final release only after approval.

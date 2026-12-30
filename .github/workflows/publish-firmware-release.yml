@@ -7,7 +7,7 @@ on:
         required: true
         type: string
       release_tag:
-        description: Exact firmware version tag (e.g. v6.2 or v6.3-rc.1)
+        description: Final firmware version tag (e.g. v6.3; no RC releases)
         required: true
         type: string
       release_notes:

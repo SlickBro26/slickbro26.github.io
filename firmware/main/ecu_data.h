@@ -37,4 +37,7 @@ bool ecu_custom_get(unsigned index, custom_sensor_cfg_t *cfg);
 bool ecu_injection_events_set(float events);
 float ecu_injection_events_get(void);
 void ecu_custom_load(void);
-void ecu_custom_save(void);
+bool ecu_custom_save_pending(void);
+/* Snapshot and clear the dirty flag under the decoder lock; restore on failed save. */
+bool ecu_custom_take_pending(custom_sensor_cfg_t *slots, float *events);
+void ecu_custom_retry(void);

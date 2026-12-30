@@ -13,7 +13,7 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Main branch | **[V6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2)** | Published compiled baseline; physical validation ongoing |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | Boot-display fix compiled; further housekeeping and hardware testing pending |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | RC1 owner hardware checklist passed; RC2 reliability changes awaiting approved target build and bench tests |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
@@ -64,7 +64,7 @@ The previous V6.1 configuration interface is [retained separately](https://slick
 
 ### Firmware updates
 
-Wi-Fi OTA is enabled only when requested from page 4. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
+Wi-Fi OTA is enabled only when requested from page 4. RC2: open page 4 to pair your phone, then read/change the unique OTA password under Display → Security in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
 
 For a device with the existing OTA partition layout, download the standalone application binary from [GitHub Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) or a successful development build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
 
@@ -126,7 +126,7 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target validation pending).
 - [x] Add project guardrails, engineering docs and regression-test policy.
 - [x] Add regression coverage for font-save retries and the dark-start BSP patch.
-- [ ] Improve OTA and Bluetooth configuration security.
+- [x] Implement OTA and Bluetooth configuration hardening in RC2 source. Target compile and physical validation pending.
 - [x] Establish a manual release workflow and publish the V6.2 baseline with release notes and a standalone binary.
 
 ### V7.0 — CAN expansion
@@ -147,13 +147,13 @@ This repository separates the public, accepted firmware on `main` from work in p
 **Firmware compilation is manual-only.** Commit and push changes freely while developing a revision; the GitHub Actions workflow runs only when explicitly requested. When ready for testing:
 
 1. Open [Actions → ESP32-S3 firmware](https://github.com/SlickBro26/slickbro26.github.io/actions/workflows/build-firmware.yml).
-2. Select **Run workflow**, choose the desired branch and start the build.
+2. Select **Run workflow**, choose the desired branch, enter the candidate label (e.g. rc.2), and start the build.
 3. Confirm the regression tests, compilation and OTA image checks have passed.
 4. Download the versioned artifact, extract it and use the application binary for OTA testing.
 
-The workflow uses the official ESP-IDF v6.1 build environment and packages the application binary, SHA-256 checksum, build metadata and resolved dependency lock file (when available). GitHub Pages has its own independent deployment workflow; publishing documentation or the website is not a firmware build.
+The workflow uses the official ESP-IDF v6.1 build environment and packages the application binary, SHA-256 checksum, build metadata and verified dependency lock file. GitHub Pages has its own independent deployment workflow; publishing documentation or the website is not a firmware build.
 
-**Release publishing is also manual-only.** After a successful build, open [Actions → Publish firmware release](https://github.com/SlickBro26/slickbro26.github.io/actions/workflows/publish-firmware-release.yml), choose Run workflow, enter the firmware build run ID and matching tag (e.g. `v6.2` for an official release or `v6.3-rc.1` for a release candidate). The workflow retrieves and verifies the existing binary, creates the tag at the exact compiled commit, and attaches the binary and verification files to the GitHub release without recompiling. It refuses to overwrite an existing tag. Download the raw `.bin` directly from [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases).
+**Release publishing is also manual-only.** After a successful build, open [Actions → Publish firmware release](https://github.com/SlickBro26/slickbro26.github.io/actions/workflows/publish-firmware-release.yml), choose Run workflow, enter the firmware build run ID and matching final version tag (e.g. `v6.3`). Development candidates remain Actions artifacts, never GitHub releases. The workflow retrieves and verifies the existing binary, creates the tag at the exact compiled commit, and attaches the binary and verification files to the GitHub release without recompiling. It refuses to overwrite an existing tag. Download the raw `.bin` directly from [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases).
 
 A local development build can also be made from the `firmware/` directory using ESP-IDF v6.1:
 
@@ -187,6 +187,6 @@ See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade i
 
 ## Important limitations
 
-This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. The current Bluetooth interface is unauthenticated and the default OTA network password is publicly visible in the firmware source. Use it only in a trusted environment, with the vehicle parked, and verify readings against TunerStudio before relying on them.
+This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. RC2 requires a displayed Bluetooth pairing code and a device-specific OTA password; these changes await target and bench verification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
 
 Built for an enthusiast's MicroSquirt-powered truck, with a focus on readable instrumentation, minimal dashboard clutter and straightforward configuration.

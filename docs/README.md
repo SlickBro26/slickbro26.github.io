@@ -11,5 +11,6 @@ Start with [project rules](../AGENTS.md) and [project overview](../README.md). T
 | [Known issues](KNOWN_ISSUES.md) | Open risks, resolved issues and regression links |
 | [Testing](TESTING.md) | Automated tests, hardware acceptance and release checklist |
 | [Code review](CODE_REVIEW_V6.3.md) | V6 closeout audit, pruning rationale and deferred changes |
+| [RC2 review](RC2_REVIEW.md) | Stabilization changes, executed tests and pending verification |
 
 Historical release and setup details live in [firmware/CHANGELOG.md](../firmware/CHANGELOG.md) and [CAN setup](../firmware/README_V15.md). Keep the docs current when changing contracts. A README is not a substitute for a test.

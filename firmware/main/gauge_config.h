@@ -26,7 +26,11 @@ extern const gauge_channel_t gauge_channels[GAUGE_CHANNEL_COUNT];
 extern gauge_config_t gauge_settings[GAUGE_SLOTS];
 
 void gauge_config_init(void);
-void gauge_config_save(void);
+bool gauge_config_save(void);
+bool gauge_config_take_snapshot(gauge_config_t *snapshot);
+void gauge_config_retry(void);
+bool gauge_config_store_snapshot(const gauge_config_t *snapshot);
+bool gauge_config_snapshot_valid(const gauge_config_t *snapshot);
 void gauge_config_get(unsigned slot,gauge_config_t *out);
 void gauge_config_set(unsigned slot,const gauge_config_t *in);
 void gauge_config_reset_slot(int slot);

@@ -9,6 +9,7 @@ static uint32_t last[4], rt_last[MS_REALTIME_GROUPS], custom_last[CUSTOM_SENSOR_
 static bool seen[4], custom_seen[CUSTOM_SENSOR_COUNT];
 static custom_sensor_cfg_t mappings[CUSTOM_SENSOR_COUNT];
 static uint64_t rt_seen;
+static bool custom_dirty;
 static float injection_events; /* default disabled, no guessed injector settings */
 /* Only the groups containing MS2 fields in the published CAN format. */
 static const uint64_t supported =
@@ -38,6 +39,7 @@ bool ecu_custom_set(unsigned i,const custom_sensor_cfg_t *c) {
        ((c->flags&1) && c->multiplier==0)) return false;
     portENTER_CRITICAL(&mux);
     mappings[i]=*c;
+    custom_dirty=true;
     custom_seen[i]=false;
     portEXIT_CRITICAL(&mux);
     return true;
@@ -54,6 +56,7 @@ bool ecu_injection_events_set(float events) {
     if(!isfinite(events) || events<0 || events>24 || floorf(events)!=events) return false;
     portENTER_CRITICAL(&mux);
     injection_events=events;
+    custom_dirty=true;
     portEXIT_CRITICAL(&mux);
     return true;
 }
@@ -62,6 +65,23 @@ float ecu_injection_events_get(void) {
     float result=injection_events;
     portEXIT_CRITICAL(&mux);
     return result;
+}
+bool ecu_custom_take_pending(custom_sensor_cfg_t *slots,float *events) {
+    portENTER_CRITICAL(&mux);
+    bool pending=custom_dirty;
+    if(pending){
+        for(unsigned i=0;i<CUSTOM_SENSOR_COUNT;i++){
+            slots[i]=mappings[i];
+            if(!slots[i].width) slots[i]=(custom_sensor_cfg_t){.id=1535,.width=2,.multiplier=1};
+        }
+        *events=injection_events;
+        custom_dirty=false;
+    }
+    portEXIT_CRITICAL(&mux);
+    return pending;
+}
+void ecu_custom_retry(void) {
+    portENTER_CRITICAL(&mux);custom_dirty=true;portEXIT_CRITICAL(&mux);
 }
 void ecu_data_init(void) {
     portENTER_CRITICAL(&mux);

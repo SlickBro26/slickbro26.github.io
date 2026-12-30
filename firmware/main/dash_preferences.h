@@ -32,8 +32,12 @@ typedef struct {
     char title[32];
 } slot_prefs_t;
 void dash_prefs_init(void);
-void dash_prefs_save_pending(void);
+bool dash_prefs_save_pending(void);
+/* Main writer: recoverable combined gauge/preferences save. */
+bool dash_config_save_pending(void);
 void dash_prefs_slot(unsigned slot, unsigned ch, slot_prefs_t *out);
+void dash_slot_snapshot(unsigned slot,gauge_config_t *cfg,slot_prefs_t *out);
+bool dash_gauge_bundle_apply(unsigned slot,const gauge_config_t *cfg,const uint8_t *g,const uint8_t *low,const uint8_t *high);
 unsigned dash_palette_count(void);
 uint32_t dash_palette_rgb(unsigned index);
 void dash_brightness_get(brightness_prefs_t *out);
@@ -43,6 +47,7 @@ unsigned dash_prefs_pack(uint8_t kind,uint8_t index,uint8_t *out);
 bool dash_prefs_unpack(const uint8_t *p,unsigned n);
 void dash_prefs_unit_changed(unsigned slot,const gauge_config_t *old,const gauge_config_t *next);
 void dash_prefs_reset_alarms(unsigned slot);
+void dash_config_edit_slot(unsigned slot,const gauge_config_t *next);
 typedef struct { bool pending, active; uint32_t since; } alarm_state_t;
 typedef struct {
     bool initialized;

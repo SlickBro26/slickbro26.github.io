@@ -20,4 +20,4 @@ unsigned page_font_target_size(unsigned original, uint8_t level);
 void page_fonts_pack(uint8_t *packet);
 bool page_fonts_unpack(const uint8_t *packet, unsigned length);
 /* Single writer: called in the main app task, outside LVGL and BLE callbacks. */
-void page_fonts_save_pending(void);
+bool page_fonts_save_pending(void);

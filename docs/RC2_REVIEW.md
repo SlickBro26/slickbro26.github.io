@@ -24,3 +24,6 @@ Source baseline: develop/v6.3 f02bb06d6958998dd6bb149ed7f061072c18a0cc. Owner re
 - No ESP-IDF target build requested or run: project-specific target compiler warnings, binary size, link/API compatibility and heap/DMA behavior are **not yet verified**. No claim of signed images, encrypted NVS, formal security audit, or hardware flash-wear validation.
 
 See TESTING.md for the RC2 bench acceptance and KNOWN_ISSUES.md for remaining verification. Do not move to V7 until acceptance is complete.
+
+
+**Publication follow-up (2026-12-29):** After the owner-approved RC2 firmware build, the owner separately approved replacing the live configuration webpage with the matching RC2 frontend. The legacy page is no longer published; old copies remain in Git history. No RC2 firmware merge or release accompanies this website-only publication.

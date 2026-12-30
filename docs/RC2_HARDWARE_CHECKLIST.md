@@ -15,7 +15,7 @@ V6.3 is a reliability closeout. The V6.4 gauge layout redesign and V7.0 remote C
 - Save the prior known-working application binary and screenshots/notes of all six gauge assignments, ranges, alarms, color/alias presets, units, precision, fonts, brightness, custom CAN mappings and injector-event setting. Back up the ECU tune separately. Do not erase NVS.
 - Verify the SHA-256 of the downloaded RC2 application .bin (Windows PowerShell: `Get-FileHash .\megasquirt_amoled_dash_v6.3_rc2.bin -Algorithm SHA256`). Record the exact build run/commit and hash. Do not use an RC1 or v6.2 file by mistake.
 - If possible keep a serial monitor/log available for long runs and failure reproduction; use stable USB power, avoiding two incompatible power sources. Redact OTA passwords and Bluetooth passkeys from logs/screenshots.
-- Use the new RC2 web configuration page in Chrome over HTTPS (or on a PC at localhost). The old main GitHub Pages UI lacks the Security and grouped-write controls.
+- Use the current RC2 web configuration page at https://slickbro26.github.io/ in Chrome over HTTPS (or on a PC at localhost). Refresh the page before testing so the Security and grouped-write controls are available.
 
 For each test mark **PASS**, **FAIL** or **NOT RUN** and include notes for failures. Don't mark tests passed based on expectations. Stop and report unexpected freezes, wrong gauge data, a failed update, boot loops, or unexpected output changes. Do not deliberately trigger unsafe engine conditions. Dedicated bench tests / simulated CAN are distinguished below.
 

@@ -23,9 +23,11 @@
 <div id="alarms" hidden><div class="card"><h2>Alarm limits</h2><div class="switches" id="alarmTabs"><button data-side="0" class="active">Low</button><button data-side="1">High</button></div>
 <div id="alarmFields"></div><small>Conditional alarms affect this display only, never ECU protection or outputs.</small></div></div>
 </section>
-<section id="display" hidden><div class="subnav" id="displayTabs" style="grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"><button data-sub="brightness" class="active">Brightness</button><button data-sub="fonts">Fonts</button><button data-sub="palette">Palette</button><button id="securityTab" data-sub="security" hidden>Security</button></div>
-<div id="brightness" class="card"><h2>Day / night</h2><label>Day brightness <span id="dayText"></span><input id="day" type="range" min="1" max="100" value="100"></label><label>Night brightness <span id="nightText"></span><input id="night" type="range" min="1" max="100" value="25"></label><label>Active profile<select id="activeProfile"><option value="0">Day</option><option value="1">Night</option></select></label><small>Double-tap anywhere on either gauge page to switch profiles. Refresh here to read the current profile from the dash.</small></div>
-<div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label>Page 1 · Arc gauges<select id="font0"></select></label><label>Page 2 · Bar gauges<select id="font1"></select></label><label>Page 3 · Remote I/O<select id="font2"></select></label><label>Page 4 · Config<select id="font3"></select></label></div><small>Large fonts fit within the existing layout.</small></div>
+<section id="display" hidden><div class="subnav" id="displayTabs" style="grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"><button data-sub="brightness" class="active">Brightness</button><button id="pagesTab" data-sub="pages" hidden>Pages</button><button data-sub="fonts">Fonts</button><button data-sub="palette">Palette</button><button id="securityTab" data-sub="security" hidden>Security</button></div>
+<div id="brightness" class="card"><h2>Day / night</h2><label>Day brightness <span id="dayText"></span><input id="day" type="range" min="1" max="100" value="100"></label><label>Night brightness <span id="nightText"></span><input id="night" type="range" min="1" max="100" value="25"></label><label>Active profile<select id="activeProfile"><option value="0">Day</option><option value="1">Night</option></select></label><small>Double-tap anywhere on any gauge page to switch profiles. Refresh here to read the current profile from the dash.</small></div>
+<div id="pages" class="card" hidden><h2>Gauge pages</h2>
+<label>Number of gauge pages<select id="pageCount"></select></label>
+<div id="pageRows"></div><small>Remote I/O and Configuration always follow the gauge pages. Hidden gauges and pages keep their settings.</small></div><div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label id="fontRow0">Gauge page 1<select id="font0"></select></label><label id="fontRow1">Gauge page 2<select id="font1"></select></label><label id="extraFontRow0" hidden>Gauge page 3<select id="extraFont0"></select></label><label id="extraFontRow1" hidden>Gauge page 4<select id="extraFont1"></select></label><label id="extraFontRow2" hidden>Gauge page 5<select id="extraFont2"></select></label><label id="extraFontRow3" hidden>Gauge page 6<select id="extraFont3"></select></label><label>Remote I/O<select id="font2"></select></label><label>Configuration<select id="font3"></select></label></div><small>Large fonts fit within the existing layout.</small></div>
 <div id="palette" class="card" hidden><div class="caption"><h2>RGB presets</h2><span id="paletteCount">8 / 16</span></div><div id="swatches" class="swatches"></div><div class="section"><label>Preset name<input id="paletteName" maxlength="15"></label><div class="grid"><label>RGB color<input id="paletteColor" type="color"></label><label>Hex value<input id="paletteHex" maxlength="7" placeholder="#25C9E8"></label></div><small>Editing a shared preset updates every gauge using that color. The first eight start with the original colors.</small><button id="paletteAdd" style="margin-top:12px">+ Add preset</button></div></div><div id="security" class="card" hidden><h2>Wi-Fi OTA password</h2>
 <label>Device password<input id="otaPassword" type="password" minlength="12" maxlength="63" autocomplete="off" spellcheck="false"></label>
 <label class="check"><input id="showPassword" type="checkbox">Show password</label>
@@ -35,7 +37,7 @@
 <div id="canSensors" class="card" hidden><h2>Custom CAN mapping</h2><label>Sensor<select id="customSlot"></select></label><label class="check"><input id="customEnable" type="checkbox">Enable sensor mapping</label><div id="mappingOptions"><div class="grid"><label>CAN ID (decimal)<input id="customId" type="number" min="0" max="2047" step="1"></label><label>Byte offset<input id="customOffset" type="number" min="0" max="7" step="1"></label><label>Field width<select id="customWidth"><option value="1">1 byte</option><option value="2">2 bytes</option><option value="4">4 bytes</option></select></label><label>Byte order<select id="customEndian"><option value="0">Big endian</option><option value="1">Little endian</option></select></label></div><label class="check"><input id="customSigned" type="checkbox">Signed integer</label><div class="grid"><label>Multiplier<input id="customScale" type="number" step="any"></label><label>Additive offset<input id="customAdd" type="number" step="any"></label></div><small>Raw × multiplier + offset. Standard 11-bit CAN; native units PSI, °F or V for named inputs.</small></div></div>
 <div id="engine" class="card" hidden><h2>Injector duty calculation</h2><label>Injection pulses per 720° crank cycle, per bank<input id="injEvents" type="number" min="0" max="24" step="1" value="0"></label><small>Use the actual events per injector bank. 0 leaves duty unavailable. Does not change ECU tuning.</small></div></section>
 </main>
-<footer class="sticky"><div class="actions"><small id="message" role="status">RC2: open the dash configuration page, then connect and enter the displayed pairing code.</small><button id="reload" disabled>Reload</button><button id="save" class="primary" disabled>Save gauge</button></div></footer>
+<footer class="sticky"><div class="actions"><small id="message" role="status">Open the dash configuration page, then connect and enter the displayed pairing code.</small><button id="reload" disabled>Reload</button><button id="save" class="primary" disabled>Save gauge</button></div></footer>
 <script>
 'use strict';
 const uuid=n=>'a10000'+n+'-8e2a-309e-434e-675b813a2091';
@@ -44,6 +46,55 @@ const channelMeta=[["RPM", 0.0, 7000.0], ["PSI", -15.0, 30.0], ["F", 100.0, 240.
 const channelSteps=[100.0, 1.0, 5.0, 5.0, 0.1, 5.0, 0.1, 5.0, 1.0, 5.0, 5.0, 10.0, 0.1, 0.1, 1.0, 0.1, 0.5, 0.5, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 5.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 10.0, 100.0, 5.0, 5.0, 1.0, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 5.0, 10.0, 10.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1.0, 10.0, 10.0, 10.0, 10.0, 100.0, 1.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 1.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 10.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 5.0];
 const el=id=>document.getElementById(id), val=id=>Number(el(id).value), set=(id,v)=>{el(id).value=v}, msg=s=>el('message').textContent=s;
 const slots=['Top half-moon','Bottom half-moon','Bar 1','Bar 2','Bar 3','Bar 4'];
+const pageLayouts=['1 · Full arc','2 · Mirrored arcs','3 · Top + two lower arcs','4 · Four bars'];
+const positions=[['Full arc'],['Top arc','Bottom arc'],['Top arc','Lower left','Lower right'],['Bar 1','Bar 2','Bar 3','Bar 4']];
+const defaultLayout=()=>Uint8Array.of(1,2,2,4,2,2,2,2,1,1,1,1);
+let layoutRecord=null;
+function slotId(page,position){return page===0?(position<2?position:position+4):page===1?position+2:page*4+position}
+function visibleSlots(record){
+ if(!record)return slots.map((label,id)=>({id,label,bars:id>=2}));
+ const list=[];for(let p=0;p<record[1];p++)for(let g=0;g<record[p+2];g++)
+  list.push({id:slotId(p,g),label:'Page '+(p+1)+' · '+positions[record[p+2]-1][g],bars:record[p+2]===4});
+ return list;
+}
+function barSlot(){return !!visibleSlots(layoutRecord).find(v=>v.id===selectedSlot)?.bars}
+function validLayout(b){
+ return b.length===12&&b[0]===1&&b[1]>=1&&b[1]<=6&&b.slice(2,8).every(n=>n>=1&&n<=4)&&b.slice(8).every(n=>n<=3);
+}
+async function readLayout(){const b=bytes(await chars.pageLayout.readValue());if(!validLayout(b))throw Error('Invalid page layout record');return b;}
+function updatePageRows(){const n=val('pageCount');for(let i=0;i<6;i++)el('pageRow'+i).hidden=i>=n;}
+function renderPages(b){set('pageCount',b[1]);for(let i=0;i<6;i++)set('pageLayout'+i,b[i+2]);updatePageRows();}
+function renderFontRows(b){
+ const n=b?b[1]:2;
+ el('fontRow1').hidden=n<2;
+ for(let i=0;i<4;i++){el('extraFontRow'+i).hidden=!b||i+2>=n;set('extraFont'+i,b?b[8+i]:1)}
+}
+async function applyLayoutRecord(b,loadSelection=true){
+ const choices=visibleSlots(b);const old=selectedSlot;
+ const keep=choices.some(v=>v.id===old);
+ if(!keep && loadedGauge && loadSelection)drafts.set(old,captureGauge());
+ layoutRecord=b;
+ el('slot').replaceChildren(...choices.map(v=>new Option(v.label,v.id)));
+ selectedSlot=keep?old:choices[0].id;set('slot',selectedSlot);
+ if(!keep)loadedGauge=false;
+ if(loadSelection&&!keep){
+  if(drafts.has(selectedSlot)){restoreGauge(drafts.get(selectedSlot));loadedGauge=connected;}
+  else if(connected)await loadGauge();
+  else renderGauge(defaultGauge(selectedSlot));
+ }else if(loadedGauge)preview();
+}
+async function loadPages(loadSelection=true){
+ if(!chars.pageLayout)throw Error('V6.4 firmware required');
+ const b=await readLayout();await applyLayoutRecord(b,loadSelection);renderPages(b);renderFontRows(b);
+}
+async function savePages(){
+ if(!chars.pageLayout)throw Error('V6.4 firmware required');
+ const b=await readLayout();b[1]=integer('pageCount',1,6);
+ for(let i=0;i<6;i++)b[2+i]=integer('pageLayout'+i,1,4);
+ await chars.pageLayout.writeValueWithResponse(b);
+ await loadPages();
+}
+
 const customNames=['Oil pressure (PSI)','Fuel pressure (PSI)','Oil temperature (F)','Methanol pressure (PSI)','Sensor ADC 1 (V)','Sensor ADC 2 (V)','Sensor ADC 3 (V)','Sensor ADC 4 (V)','Custom 1','Custom 2','Custom 3','Custom 4'];
 const colorStates=['Normal','Warning low','Danger low','Warning high','Danger high'];
 const initialPalette=[['Cyan','#25c9e8'],['Orange','#ff9b42'],['Green','#43d18b'],['Red','#f05252'],['White','#f2f6fa'],['Blue','#4285f4'],['Yellow','#f5d45d'],['Gray','#8795a4']];
@@ -71,7 +122,7 @@ function unitOptions(ch,alt){const u=unitFor(ch),other=unitFor(ch,1);options('un
 function defaultGauge(slot,ch=slot){const b=new Uint8Array(34);b.set([2,slot,ch,...colorDefaults,0,0]);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>view(b).setFloat32(10+4*i,v,true));const g=pf(0,slot);g[4]=255;return {base:b,extra:g,alarm:[pf(1,slot*2),pf(1,slot*2+1)],alias:''}}
 function drawColorOptions(){for(let i=0;i<5;i++){const x=el('color'+i),v=x.value;options('color'+i,palette.map(p=>p.name));x.value=Number(v)<palette.length?v:0}updateColors()}
 function updateColors(){for(let i=0;i<5;i++){const c=palette[val('color'+i)];el('dot'+i).style.background=c?.hex||'#8795a4'}preview()}
-function preview(){const ch=val('channel');if(!channelMeta[ch])return;let min=val('num0'),max=val('num1'),p=val('precision');const u=unitFor(ch,val('unit'));if(p===255)p=(['F','PSI','kPa'].includes(unitFor(ch))?u==='PSI':channelSteps[ch]<1)?1:0;let n=Number.isFinite(min+max)?(min+(max-min)*.63).toFixed(p):'--';const mode=val('placement'),beside=mode===3||(mode===0&&selectedSlot>=2),separate=mode===2||(mode===0&&selectedSlot<2),ut=symbol(u);el('previewTitle').textContent=el('gaugeName').value||gauge?.alias||names[ch];el('previewValue').textContent=n+(beside&&ut?(['%','°','°F','°C'].includes(ut)?'':' ')+ut:'');el('previewUnit').textContent=separate?ut:'';el('previewFill').style.background=palette[val('color0')]?.hex||'#25c9e8';el('previewTitle').style.color=el('previewFill').style.background;el('smoothText').textContent=val('smoothing')+'%'}
+function preview(){const ch=val('channel');if(!channelMeta[ch])return;let min=val('num0'),max=val('num1'),p=val('precision');const u=unitFor(ch,val('unit'));if(p===255)p=(['F','PSI','kPa'].includes(unitFor(ch))?u==='PSI':channelSteps[ch]<1)?1:0;let n=Number.isFinite(min+max)?(min+(max-min)*.63).toFixed(p):'--';const mode=val('placement'),beside=mode===3||(mode===0&&barSlot()),separate=mode===2||(mode===0&&!barSlot()),ut=symbol(u);el('previewTitle').textContent=el('gaugeName').value||gauge?.alias||names[ch];el('previewValue').textContent=n+(beside&&ut?(['%','°','°F','°C'].includes(ut)?'':' ')+ut:'');el('previewUnit').textContent=separate?ut:'';el('previewFill').style.background=palette[val('color0')]?.hex||'#25c9e8';el('previewTitle').style.color=el('previewFill').style.background;el('smoothText').textContent=val('smoothing')+'%'}
 function alarmVisibility(i){const enabled=el('enabled'+i).checked;el('alarmBody'+i).hidden=!enabled;const n=val('count'+i);el('joinRow'+i).hidden=n!==2;for(let j=0;j<2;j++){el('cond'+i+j).hidden=j>=n;el('condUnit'+i+j).textContent=symbol(unitFor(val('condCh'+i+j)))||'raw'}}
 function renderGauge(g){gauge=g;const b=g.base,e=g.extra;set('channel',b[2]);unitOptions(b[2],b[9]);drawColorOptions();for(let i=0;i<5;i++)set('color'+i,b[3+i]<palette.length?b[3+i]:7);for(let i=0;i<6;i++)set('num'+i,rounded(view(b).getFloat32(10+4*i,true)));set('smoothing',e[3]);set('precision',e[4]);set('placement',e[5]);set('gaugeName',readName(e,6));for(let i=0;i<2;i++){const a=g.alarm[i];el('enabled'+i).checked=!!(b[8]&(1<<i));set('count'+i,a[3]);set('join'+i,a[4]);set('delay'+i,view(a).getUint16(5,true)/10);set('grace'+i,view(a).getUint16(7,true)/10);set('hyst'+i,rounded(view(a).getFloat32(9,true)));for(let j=0;j<2;j++){set('condCh'+i+j,a[13+6*j]);set('condOp'+i+j,a[14+6*j]);set('condVal'+i+j,rounded(view(a).getFloat32(15+6*j,true)))}alarmVisibility(i)}updateColors()}
 function captureGauge(){// Keep even temporarily invalid input while changing positions.
@@ -96,8 +147,15 @@ async function savePalette(){capturePalette();const i=selectedPalette,p=paletteD
 async function loadBrightness(){const b=await readPref(4,0);set('day',b[3]);set('night',b[4]);set('activeProfile',b[5]);brightnessText()}
 async function saveBrightness(){const b=pf(4,0);b.set([integer('day',1,100),integer('night',1,100),integer('activeProfile',0,1)],3);await writePref(b);await loadBrightness()}
 function brightnessText(){el('dayText').textContent=val('day')+'%';el('nightText').textContent=val('night')+'%'}
-async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1])}
-async function saveFonts(){await chars.fonts.writeValueWithResponse(Uint8Array.of(1,...Array.from({length:4},(_,i)=>integer('font'+i,0,3))));await loadFonts()}
+async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1]);renderFontRows(chars.pageLayout?await readLayout():null)}
+async function saveFonts(){
+ const legacy=Uint8Array.of(1,...Array.from({length:4},(_,i)=>integer('font'+i,0,3)));
+ const b=chars.pageLayout?await readLayout():null;
+ if(b)for(let i=0;i<4;i++)if(i+2<b[1])b[8+i]=integer('extraFont'+i,0,3);
+ await chars.fonts.writeValueWithResponse(legacy);
+ if(b){try{await chars.pageLayout.writeValueWithResponse(b)}catch(e){throw Error('Page 1, 2, I/O and config font changes received; extra-page font save may be incomplete. Reload or retry: '+e.message)}}
+ await loadFonts();
+}
 async function loadAlias(){set('aliasName',await readAlias(selectedAlias));loadedAlias=true}
 async function saveAlias(){if(!loadedAlias)throw Error('Reload channel first');const b=pf(2,selectedAlias);b.set(nameBytes(el('aliasName').value),3);await writePref(b);await loadAlias();if(gauge && val('channel')===selectedAlias){gauge.alias=aliasCache.get(selectedAlias);preview()}}
 function mappingVisibility(){el('mappingOptions').hidden=!el('customEnable').checked}
@@ -116,26 +174,32 @@ async function waitForSaved(){
   if(b[0]===2)msg('Storage write failed; dash is retrying. Keep power on.');await new Promise(r=>setTimeout(r,250))}
  throw Error('Settings received but flash save not confirmed. Keep power on and retry.');
 }
-const tasks={security:[loadSecurity,saveSecurity,'password'],layout:[loadGauge,saveGauge,'gauge'],colors:[loadGauge,saveGauge,'gauge'],alarms:[loadGauge,saveGauge,'gauge'],brightness:[loadBrightness,saveBrightness,'brightness'],fonts:[loadFonts,saveFonts,'fonts'],palette:[loadPalette,savePalette,'preset'],aliases:[loadAlias,saveAlias,'name'],canSensors:[loadCustom,saveCustom,'mapping'],engine:[loadEngine,saveEngine,'calculation']};
+const tasks={pages:[loadPages,savePages,'pages'],security:[loadSecurity,saveSecurity,'password'],layout:[loadGauge,saveGauge,'gauge'],colors:[loadGauge,saveGauge,'gauge'],alarms:[loadGauge,saveGauge,'gauge'],brightness:[loadBrightness,saveBrightness,'brightness'],fonts:[loadFonts,saveFonts,'fonts'],palette:[loadPalette,savePalette,'preset'],aliases:[loadAlias,saveAlias,'name'],canSensors:[loadCustom,saveCustom,'mapping'],engine:[loadEngine,saveEngine,'calculation']};
 function updateActions(){const item=tasks[sub[tab]];el('save').textContent='Save '+item[2];el('save').disabled=el('reload').disabled=!connected||busy;el('connect').disabled=busy;el('editor').inert=busy;el('tabs').inert=busy}
 function setTab(t){tab=t;for(const n of ['gauges','display','channels'])el(n).hidden=n!==t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));updateActions()}
 function setSub(group,t){sub[group]=t;const id={gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs'}[group];document.querySelectorAll('#'+id+' button').forEach(b=>{b.classList.toggle('active',b.dataset.sub===t);el(b.dataset.sub).hidden=b.dataset.sub!==t});updateActions()}
 async function run(fn,success){if(busy)return;busy=true;updateActions();try{await fn();if(success && connected)msg(success)}catch(e){msg('Error: '+e.message)}finally{busy=false;updateActions()}}
-function disconnected(){connected=false;chars={};set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;if(sub.display==="security")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
+function disconnected(){connected=false;chars={};set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;el("pagesTab").hidden=true;if(sub.display==="security"||sub.display==="pages")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
 async function optionalCharacteristic(svc,n){try{return await svc.getCharacteristic(uuid(n))}catch(e){if(e.name==='NotFoundError')return null;throw e}}
 async function connect(){if(connected){device.gatt.disconnect();return}if(!navigator.bluetooth)throw Error('Use Android Chrome on an HTTPS page');
  device=await navigator.bluetooth.requestDevice({filters:[{name:'MicroSquirt Dash'}],optionalServices:[uuid('11')]});device.addEventListener('gattserverdisconnected',disconnected);
  try{const server=await device.gatt.connect(),svc=await server.getPrimaryService(uuid('11'));
  for(const [name,n] of Object.entries({slot:'12',data:'13',custom:'14',engine:'15',fonts:'16',prefs:'17'}))chars[name]=await svc.getCharacteristic(uuid(n));
- for(const [name,n] of Object.entries({bundle:'18',password:'19',save:'1a'}))chars[name]=await optionalCharacteristic(svc,n);
- const secure=!!chars.bundle&&!!chars.password&&!!chars.save;if(!secure&&(chars.bundle||chars.password||chars.save))throw Error('Incomplete RC2 services. Reconnect.');
- msg(secure?'Open page 4 on the dash and enter its passkey when your phone requests pairing.':'Legacy firmware: Bluetooth access is not authenticated.');
- drafts.clear();customCache.clear();aliasCache.clear();await loadPalette();await loadGauge();await loadBrightness();await loadFonts();await loadAlias();await loadCustom();await loadEngine();
- connected=true;el('securityTab').hidden=!secure;el('status').textContent=secure?'V6.3 · Authenticated':'V6.2/earlier V6.3 · Connected';el('connect').textContent='Disconnect';msg(secure?'Settings loaded over authenticated Bluetooth.':'Legacy firmware connected; use only in a trusted environment.');
+ for(const [name,n] of Object.entries({bundle:'18',password:'19',save:'1a',pageLayout:'1b'}))chars[name]=await optionalCharacteristic(svc,n);
+ const secure=!!chars.bundle&&!!chars.password&&!!chars.save;if(!secure&&(chars.bundle||chars.password||chars.save||chars.pageLayout))throw Error('Incomplete RC2 services. Reconnect.');
+ msg(secure?'Open the configuration page on the dash and enter its passkey when your phone requests pairing.':'Legacy firmware: Bluetooth access is not authenticated.');
+ drafts.clear();customCache.clear();aliasCache.clear();loadedGauge=false;await loadPalette();if(chars.pageLayout)await loadPages(false);else await applyLayoutRecord(null,false);await loadGauge();await loadBrightness();await loadFonts();await loadAlias();await loadCustom();await loadEngine();
+ connected=true;el('securityTab').hidden=!secure;el('pagesTab').hidden=!chars.pageLayout;el('status').textContent=secure?(chars.pageLayout?'V6.4 · Authenticated':'V6.3 · Authenticated'):'V6.2/earlier V6.3 · Connected';el('connect').textContent='Disconnect';msg(secure?'Settings loaded over authenticated Bluetooth.':'Legacy firmware connected; use only in a trusted environment.');
  }catch(e){if(device.gatt.connected)device.gatt.disconnect();disconnected();throw Error('Connection failed: '+e.message)}}
 const aliasDrafts=new Map();
 options('slot',slots);options('channel',names);options('aliasChannel',names);options('customSlot',customNames);
-for(let i=0;i<4;i++){options('font'+i,['Small','Default','Large','Extra large']);set('font'+i,1)}
+const fontChoices=['Small','Default','Large','Extra large'];
+el('pageCount').replaceChildren(...Array.from({length:6},(_,i)=>new Option(String(i+1),i+1)));
+el('pageRows').innerHTML=Array.from({length:6},(_,i)=>'<label id="pageRow'+i+'">Page '+(i+1)+'<select id="pageLayout'+i+'"></select></label>').join('');
+for(let i=0;i<6;i++)el('pageLayout'+i).replaceChildren(...pageLayouts.map((n,j)=>new Option(n,j+1)));
+el('pageCount').onchange=updatePageRows;
+for(let i=0;i<4;i++){options('font'+i,fontChoices);set('font'+i,1);options('extraFont'+i,fontChoices);set('extraFont'+i,1)}
+renderPages(defaultLayout());renderFontRows(null);
 el('colorFields').innerHTML=colorStates.map((s,i)=>'<label>'+s+'<div class="colorrow"><i id="dot'+i+'" class="dot"></i><select id="color'+i+'"></select></div></label>').join('');
 el('alarmFields').innerHTML=[0,1].map(i=>'<div id="alarmSide'+i+'" '+(i?'hidden':'')+'><label class="check"><input type="checkbox" id="enabled'+i+'">Enable '+(i?'high':'low')+' alarms</label><div id="alarmBody'+i+'"><div class="grid"><label>Warning threshold<input id="num'+(2+i*2)+'" type="number" step="any"></label><label>Danger threshold<input id="num'+(3+i*2)+'" type="number" step="any"></label></div><div class="section"><h2>Alarm behavior</h2><div class="grid"><label>Trigger delay (s)<input id="delay'+i+'" type="number" min="0" max="600" step="0.1"></label><label>Startup grace (s)<input id="grace'+i+'" type="number" min="0" max="600" step="0.1"></label><label>Hysteresis (gauge units)<input id="hyst'+i+'" type="number" min="0" step="any"></label></div><small>Grace starts when fresh RPM reaches 400. Hysteresis prevents flicker near thresholds.</small></div><div class="section"><h2>Conditions</h2><label>Require<select id="count'+i+'"><option value="0">No conditions</option><option value="1">One condition</option><option value="2">Two conditions</option></select></label><label id="joinRow'+i+'">Combine with<select id="join'+i+'"><option value="0">AND — both</option><option value="1">OR — either</option></select></label>'+[0,1].map(j=>'<div id="cond'+i+j+'" class="section"><label>Condition '+(j+1)+' channel<select id="condCh'+i+j+'"></select></label><div class="grid"><label>Comparison<select id="condOp'+i+j+'"></select></label><label>Value (<span id="condUnit'+i+j+'"></span>)<input id="condVal'+i+j+'" type="number" step="any"></label></div></div>').join('')+'<small>Conditions use native ECU channel units and unsmoothed data. Unavailable condition input disables that alarm.</small></div></div></div>').join('');
 for(let i=0;i<2;i++){for(let j=0;j<2;j++){options('condCh'+i+j,names);options('condOp'+i+j,ops);el('condCh'+i+j).onchange=()=>alarmVisibility(i)}el('enabled'+i).onchange=el('count'+i).onchange=()=>alarmVisibility(i)}

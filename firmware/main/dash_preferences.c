@@ -8,8 +8,8 @@
 
 typedef struct { uint32_t rgb; char name[DASH_NAME_LEN]; } palette_entry_t;
 typedef struct {
-    gauge_prefs_t gauge[GAUGE_SLOTS];
-    alarm_prefs_t alarm[GAUGE_SLOTS][2];
+    gauge_prefs_t gauge[DASH_LEGACY_SLOTS];
+    alarm_prefs_t alarm[DASH_LEGACY_SLOTS][2];
     char alias[GAUGE_CHANNEL_COUNT][DASH_NAME_LEN];
     palette_entry_t palette[DASH_PALETTE_MAX];
     uint8_t count;
@@ -18,16 +18,37 @@ typedef struct {
 static preferences_t settings;
 /* Journal is temporary and removed only after both unchanged legacy blobs commit.
  * Reuse the old static preferences save buffer; only six gauge configs are added. */
-static struct { preferences_t prefs; gauge_config_t gauges[GAUGE_SLOTS]; } save_txn;
+static struct { preferences_t prefs; gauge_config_t gauges[DASH_LEGACY_SLOTS]; } save_txn;
 #define save_copy save_txn.prefs
 static portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
 static bool dirty;
+typedef struct {
+    gauge_config_t config;
+    gauge_prefs_t gauge;
+    alarm_prefs_t alarms[2];
+} extra_slot_t;
+static gauge_prefs_t extra_gauge[GAUGE_SLOTS-DASH_LEGACY_SLOTS];
+static alarm_prefs_t extra_alarm[GAUGE_SLOTS-DASH_LEGACY_SLOTS][2];
+static uint32_t extra_dirty;
+static gauge_prefs_t *gauge_pref(unsigned slot) {
+    return slot<DASH_LEGACY_SLOTS?&settings.gauge[slot]:&extra_gauge[slot-DASH_LEGACY_SLOTS];
+}
+static alarm_prefs_t *alarm_pref(unsigned slot) {
+    return slot<DASH_LEGACY_SLOTS?settings.alarm[slot]:extra_alarm[slot-DASH_LEGACY_SLOTS];
+}
+static void mark_slot_dirty(unsigned slot) {
+    if(slot<DASH_LEGACY_SLOTS)dirty=true;else extra_dirty|=1u<<slot;
+}
+static void extra_key(unsigned slot,char key[8]) {
+    /* slot is bounded by the caller; fixed-size keys g06_v1 .. g23_v1. */
+    memcpy(key,"g00_v1",7);key[1]=(char)('0'+slot/10);key[2]=(char)('0'+slot%10);
+}
 static const palette_entry_t initial_palette[]={
     {0x25C9E8,"Cyan"},{0xFF9B42,"Orange"},{0x43D18B,"Green"},{0xF05252,"Red"},
     {0xF2F6FA,"White"},{0x4285F4,"Blue"},{0xF5D45D,"Yellow"},{0x8795A4,"Gray"}};
 static void defaults(preferences_t *s) {
     memset(s,0,sizeof(*s));
-    for(unsigned i=0;i<GAUGE_SLOTS;i++) s->gauge[i].precision=255;
+    for(unsigned i=0;i<DASH_LEGACY_SLOTS;i++) s->gauge[i].precision=255;
     memcpy(s->palette,initial_palette,sizeof(initial_palette));
     s->count=DASH_PALETTE_DEFAULT;
     s->brightness=(brightness_prefs_t){100,25,0};
@@ -57,7 +78,7 @@ static bool brightness_valid(const brightness_prefs_t *b) {
 }
 static bool all_valid(const preferences_t *s) {
     if(s->count<DASH_PALETTE_DEFAULT || s->count>DASH_PALETTE_MAX || !brightness_valid(&s->brightness)) return false;
-    for(unsigned i=0;i<GAUGE_SLOTS;i++) if(!gauge_valid(&s->gauge[i]) ||
+    for(unsigned i=0;i<DASH_LEGACY_SLOTS;i++) if(!gauge_valid(&s->gauge[i]) ||
       !alarm_valid(&s->alarm[i][0]) || !alarm_valid(&s->alarm[i][1])) return false;
     for(unsigned i=0;i<GAUGE_CHANNEL_COUNT;i++) if(!name_valid(s->alias[i])) return false;
     for(unsigned i=0;i<s->count;i++) if(s->palette[i].rgb>0xffffff || !name_valid(s->palette[i].name) || !s->palette[i].name[0]) return false;
@@ -65,6 +86,9 @@ static bool all_valid(const preferences_t *s) {
 }
 void dash_prefs_init(void) {
     defaults(&settings);
+    memset(extra_gauge,0,sizeof(extra_gauge));memset(extra_alarm,0,sizeof(extra_alarm));
+    extra_dirty=0;
+    for(unsigned i=DASH_LEGACY_SLOTS;i<GAUGE_SLOTS;i++)gauge_pref(i)->precision=255;
     nvs_handle_t h;
     dirty=false;
     if(nvs_open("dash_prefs",NVS_READONLY,&h)==ESP_OK) {
@@ -73,12 +97,21 @@ void dash_prefs_init(void) {
            all_valid(&save_copy) && gauge_config_snapshot_valid(save_txn.gauges)){
             /* Replay the complete last intended edit instead of a mixed pair. */
             settings=save_copy;
-            for(unsigned i=0;i<GAUGE_SLOTS;i++)gauge_config_set(i,&save_txn.gauges[i]);
+            for(unsigned i=0;i<DASH_LEGACY_SLOTS;i++)gauge_config_set(i,&save_txn.gauges[i]);
             dirty=true;
         }else{
             n=sizeof(save_copy);
             if(nvs_get_blob(h,"prefs_v1",&save_copy,&n)==ESP_OK && n==sizeof(save_copy) && all_valid(&save_copy))
                 settings=save_copy;
+        }
+        for(unsigned i=DASH_LEGACY_SLOTS;i<GAUGE_SLOTS;i++){
+            char key[8];extra_key(i,key);extra_slot_t record;size_t n=sizeof(record);
+            if(nvs_get_blob(h,key,&record,&n)==ESP_OK && n==sizeof(record) &&
+               gauge_config_valid(&record.config) && gauge_valid(&record.gauge) &&
+               alarm_valid(&record.alarms[0]) && alarm_valid(&record.alarms[1])){
+                gauge_config_restore_extra(i,&record.config);*gauge_pref(i)=record.gauge;
+                memcpy(alarm_pref(i),record.alarms,sizeof(record.alarms));
+            }
         }
         nvs_close(h);
     }
@@ -111,7 +144,7 @@ static bool journal(bool write) {
     }
     return ok;
 }
-bool dash_config_save_pending(void) {
+static bool save_legacy_pending(void) {
     /* Same lock order as grouped write and rendering snapshot. Capture both
        under the preferences lock; NVS operations run outside all critical sections. */
     portENTER_CRITICAL(&mux);
@@ -129,11 +162,42 @@ bool dash_config_save_pending(void) {
     if(gauges){bool ok=gauge_config_store_snapshot(save_txn.gauges);if(!ok)gauge_config_retry();return ok;}
     bool ok=store_prefs();if(!ok)retry_prefs();return ok;
 }
+static bool save_extra_pending(void) {
+    bool ok=true;
+    for(unsigned slot=DASH_LEGACY_SLOTS;slot<GAUGE_SLOTS;slot++){
+        extra_slot_t record={0};
+        portENTER_CRITICAL(&mux);
+        bool pending=(extra_dirty&(1u<<slot))!=0;
+        bool config_pending=gauge_config_take_extra(slot,&record.config);
+        if(pending||config_pending){
+            record.gauge=*gauge_pref(slot);
+            memcpy(record.alarms,alarm_pref(slot),sizeof(record.alarms));
+            extra_dirty&=~(1u<<slot);
+        }
+        portEXIT_CRITICAL(&mux);
+        if(!pending&&!config_pending)continue;
+        char key[8];extra_key(slot,key);nvs_handle_t h;bool saved=false;
+        if(nvs_open("dash_prefs",NVS_READWRITE,&h)==ESP_OK){
+            saved=nvs_set_blob(h,key,&record,sizeof(record))==ESP_OK && nvs_commit(h)==ESP_OK;
+            nvs_close(h);
+        }
+        if(!saved){
+            portENTER_CRITICAL(&mux);mark_slot_dirty(slot);gauge_config_retry_extra(slot);portEXIT_CRITICAL(&mux);
+            ok=false;
+        }
+    }
+    return ok;
+}
+bool dash_config_save_pending(void) {
+    bool legacy=save_legacy_pending();
+    bool extra=save_extra_pending();
+    return legacy&&extra;
+}
 static void slot_prefs_locked(unsigned slot,unsigned ch,slot_prefs_t *out) {
     memset(out,0,sizeof(*out));
     if(slot>=GAUGE_SLOTS || ch>=GAUGE_CHANNEL_COUNT)return;
-    out->gauge=settings.gauge[slot];
-    memcpy(out->alarm,settings.alarm[slot],sizeof(out->alarm));
+    out->gauge=*gauge_pref(slot);
+    memcpy(out->alarm,alarm_pref(slot),sizeof(out->alarm));
     const char *name=out->gauge.name[0]?out->gauge.name:settings.alias[ch][0]?settings.alias[ch]:gauge_channels[ch].name;
     snprintf(out->title,sizeof(out->title),"%s",name);
 }
@@ -165,21 +229,21 @@ static void unit_changed_locked(unsigned slot,const gauge_config_t *old,const ga
     gauge_config_t native=*next;native.alternate_unit=1;
     float scale=gauge_convert(&native,1)-gauge_convert(&native,0);
     if(!next->alternate_unit)scale=1/scale;
-    for(unsigned i=0;i<2;i++)settings.alarm[slot][i].hysteresis=fminf(1000000,settings.alarm[slot][i].hysteresis*scale);
-    dirty=true;
+    for(unsigned i=0;i<2;i++)alarm_pref(slot)[i].hysteresis=fminf(1000000,alarm_pref(slot)[i].hysteresis*scale);
+    mark_slot_dirty(slot);
 }
 void dash_prefs_unit_changed(unsigned slot,const gauge_config_t *old,const gauge_config_t *next) {
     portENTER_CRITICAL(&mux);unit_changed_locked(slot,old,next);portEXIT_CRITICAL(&mux);
 }
 void dash_prefs_reset_alarms(unsigned slot) {
     if(slot>=GAUGE_SLOTS)return;
-    portENTER_CRITICAL(&mux);memset(settings.alarm[slot],0,sizeof(settings.alarm[slot]));dirty=true;portEXIT_CRITICAL(&mux);
+    portENTER_CRITICAL(&mux);memset(alarm_pref(slot),0,2*sizeof(alarm_prefs_t));mark_slot_dirty(slot);portEXIT_CRITICAL(&mux);
 }
 void dash_config_edit_slot(unsigned slot,const gauge_config_t *next) {
     if(slot>=GAUGE_SLOTS || !next)return;
     portENTER_CRITICAL(&mux);
     gauge_config_t old;gauge_config_get(slot,&old);
-    if(old.channel!=next->channel){memset(settings.alarm[slot],0,sizeof(settings.alarm[slot]));dirty=true;}
+    if(old.channel!=next->channel){memset(alarm_pref(slot),0,2*sizeof(alarm_prefs_t));mark_slot_dirty(slot);}
     else unit_changed_locked(slot,&old,next);
     gauge_config_set(slot,next);
     portEXIT_CRITICAL(&mux);
@@ -203,8 +267,8 @@ unsigned dash_prefs_pack(uint8_t kind,uint8_t index,uint8_t *p) {
     memset(p,0,n);p[0]=1;p[1]=kind;p[2]=index;
     portENTER_CRITICAL(&mux);
     switch(kind){
-    case PREF_GAUGE:{const gauge_prefs_t *g=&settings.gauge[index];p[3]=g->smoothing;p[4]=g->precision;p[5]=g->placement;memcpy(p+6,g->name,DASH_NAME_LEN);break;}
-    case PREF_ALARM:{const alarm_prefs_t *a=&settings.alarm[index/2][index%2];p[3]=a->count;p[4]=a->use_or;
+    case PREF_GAUGE:{const gauge_prefs_t *g=gauge_pref(index);p[3]=g->smoothing;p[4]=g->precision;p[5]=g->placement;memcpy(p+6,g->name,DASH_NAME_LEN);break;}
+    case PREF_ALARM:{const alarm_prefs_t *a=&alarm_pref(index/2)[index%2];p[3]=a->count;p[4]=a->use_or;
         put16(p+5,a->delay_ds);put16(p+7,a->grace_ds);putf(p+9,a->hysteresis);
         for(unsigned i=0;i<2;i++){p[13+6*i]=a->condition[i].channel;p[14+6*i]=a->condition[i].op;putf(p+15+6*i,a->condition[i].value);}break;}
     case PREF_ALIAS:memcpy(p+3,settings.alias[index],DASH_NAME_LEN);break;
@@ -234,9 +298,9 @@ bool dash_gauge_bundle_apply(unsigned slot,const gauge_config_t *cfg,const uint8
     /* Same lock order as dash_slot_snapshot. No NVS or LVGL in this section. */
     portENTER_CRITICAL(&mux);
     gauge_config_set(slot,cfg);
-    settings.gauge[slot]=gp;
-    memcpy(settings.alarm[slot],a,sizeof(a));
-    dirty=true;
+    *gauge_pref(slot)=gp;
+    memcpy(alarm_pref(slot),a,sizeof(a));
+    mark_slot_dirty(slot);
     portEXIT_CRITICAL(&mux);
     return true;
 }
@@ -246,10 +310,10 @@ bool dash_prefs_unpack(const uint8_t *p,unsigned n) {
     switch(p[1]){
     case PREF_GAUGE:{gauge_prefs_t g;
         if(!decode_gauge_pref(p,&g))return false;
-        portENTER_CRITICAL(&mux);settings.gauge[index]=g;dirty=true;portEXIT_CRITICAL(&mux);return true;}
+        portENTER_CRITICAL(&mux);*gauge_pref(index)=g;mark_slot_dirty(index);portEXIT_CRITICAL(&mux);return true;}
     case PREF_ALARM:{alarm_prefs_t a;
         if(!decode_alarm_pref(p,&a))return false;
-        portENTER_CRITICAL(&mux);settings.alarm[index/2][index%2]=a;dirty=true;portEXIT_CRITICAL(&mux);return true;}
+        portENTER_CRITICAL(&mux);alarm_pref(index/2)[index%2]=a;mark_slot_dirty(index/2);portEXIT_CRITICAL(&mux);return true;}
     case PREF_ALIAS:if(!name_valid((const char*)p+3))return false;
         portENTER_CRITICAL(&mux);memcpy(settings.alias[index],p+3,DASH_NAME_LEN);dirty=true;portEXIT_CRITICAL(&mux);return true;
     case PREF_PALETTE:{palette_entry_t e={.rgb=(uint32_t)p[3]<<16|(uint32_t)p[4]<<8|p[5]};memcpy(e.name,p+6,DASH_NAME_LEN);if(!name_valid(e.name)||!e.name[0])return false;

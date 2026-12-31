@@ -13,14 +13,14 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Gauge layout redesign planned; no layout decisions or firmware build yet |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages implemented in development; target build and hardware validation pending |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
 
 ## Dashboard layout
 
-The 466 × 466 pixel AMOLED is deliberately kept uncluttered. Swipe between four pages with instant page changes.
+The 466 × 466 pixel AMOLED is deliberately kept uncluttered. V6.3 swipes between four pages with instant page changes. V6.4 development preserves this default but supports 1–6 configurable gauge pages (1–4 gauges per page), followed by the fixed Remote I/O and Configuration pages. See the [V6.4 layout preview and design](docs/V6.4_LAYOUTS.md).
 
 | Page | Layout and purpose |
 | --- | --- |
@@ -42,7 +42,7 @@ The 466 × 466 pixel AMOLED is deliberately kept uncluttered. Swipe between four
 
 ### Gauge customization
 
-- Independently assign any supported channel to each of the six gauge positions.
+- Independently assign any supported channel to each of the six V6.3 gauge positions (up to 24 in V6.4 development).
 - Set minimum/maximum range and separate low/high warning and danger thresholds.
 - Five color states per gauge: normal, low warning, low danger, high warning and high danger.
 - Shared, editable RGB palette with eight original colors and up to 16 total presets.
@@ -60,7 +60,7 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The current webpage is compatible with stable V6.3, including authenticated configuration and OTA password controls. New phones pair on page 4 once; trusted phones can reconnect without a passkey.
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The current webpage is compatible with stable V6.3, including authenticated configuration and OTA password controls. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
 
 ### Firmware updates
 
@@ -131,9 +131,9 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 
 ### V6.4 — Gauge layout refinement
 
-- [ ] Confirm the owner's layout concept for pages 1 and 2 before implementing.
-- [ ] Preview the intended layouts on the 466 × 466 round display; preserve the current gauge assignments, configurable units, alarms, smoothing, naming, brightness, page font preferences and persisted settings where compatible.
-- [ ] Keep the existing configuration and simulated I/O pages and instant navigation unless the owner specifies otherwise; add tests for changed behavior.
+- [x] Confirm 1–6 configurable gauge pages, 1–4 gauges per page, and preservation of hidden settings.
+- [x] Stage a geometry-based 466 × 466 [preview](docs/V6.4_LAYOUTS.md) and implement stable gauge IDs, additive persistence and the four templates; owner visual/hardware review pending.
+- [x] Keep existing configuration, simulated I/O and instant navigation; add host regression tests for layout combinations, slot mapping, migration and optional Bluetooth capability.
 - [ ] Compile a development candidate only after owner approval and perform targeted hardware verification before release.
 
 ### V7.0 — CAN expansion

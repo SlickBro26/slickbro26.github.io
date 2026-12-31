@@ -1,6 +1,6 @@
 # Engineering documentation
 
-Start with [project rules](../AGENTS.md) and [project overview](../README.md). These documents describe the V6 architecture as of the accepted V6.3 baseline, now carried into the V6.4 development branch, not a claim of physical validation.
+Start with [project rules](../AGENTS.md) and [project overview](../README.md). These documents describe the accepted V6.3 baseline plus V6.4 development changes. Development implementation and host tests are not a claim of physical validation.
 
 | Document | Purpose |
 | --- | --- |
@@ -8,6 +8,7 @@ Start with [project rules](../AGENTS.md) and [project overview](../README.md). T
 | [Hardware](HARDWARE.md) | Board, wiring, interfaces and constraints |
 | [CAN protocol](CAN_PROTOCOL.md) | Frame IDs, freshness, channels, V7 boundaries |
 | [BLE protocol](BLE_PROTOCOL.md) | GATT records, frontend, persistence and compatibility |
+| [V6.4 gauge layouts](V6.4_LAYOUTS.md) | Layout preview, page/slot identity, configuration and persistence |
 | [Known issues](KNOWN_ISSUES.md) | Open risks, resolved issues and regression links |
 | [Testing](TESTING.md) | Automated tests, hardware acceptance and release checklist |
 | [Code review](CODE_REVIEW_V6.3.md) | V6 closeout audit, pruning rationale and deferred changes |

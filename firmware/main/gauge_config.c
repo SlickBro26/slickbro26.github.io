@@ -143,13 +143,13 @@ const gauge_channel_t gauge_channels[GAUGE_CHANNEL_COUNT] = {
 gauge_config_t gauge_settings[GAUGE_SLOTS];
 static portMUX_TYPE config_mux=portMUX_INITIALIZER_UNLOCKED;
 static bool config_dirty;
-static const uint8_t defaults[GAUGE_SLOTS] = {0,1,2,3,4,5};
+static uint32_t extra_dirty;
 
 void gauge_config_reset_slot(int slot)
 {
     if (slot < 0 || slot >= GAUGE_SLOTS) return;
     gauge_config_t *c = &gauge_settings[slot];
-    uint8_t channel = defaults[slot];
+    uint8_t channel = (uint8_t)slot;
     const gauge_channel_t *g = &gauge_channels[channel];
     *c = (gauge_config_t){.channel=channel,.normal_color=(slot==1||slot==4)?1:0,
         .warn_low_color=0,.danger_low_color=5,.warn_high_color=6,.danger_high_color=3,.min_value=g->min_value,.max_value=g->max_value,
@@ -168,12 +168,13 @@ void gauge_config_get(unsigned slot,gauge_config_t *out)
 void gauge_config_set(unsigned slot,const gauge_config_t *in)
 {
     if(slot>=GAUGE_SLOTS || !in)return;
-    portENTER_CRITICAL(&config_mux);gauge_settings[slot]=*in;config_dirty=true;portEXIT_CRITICAL(&config_mux);
+    portENTER_CRITICAL(&config_mux);gauge_settings[slot]=*in;
+    if(slot<DASH_LEGACY_SLOTS)config_dirty=true;else extra_dirty|=1u<<slot;portEXIT_CRITICAL(&config_mux);
 }
 bool gauge_config_take_snapshot(gauge_config_t *snapshot) {
     portENTER_CRITICAL(&config_mux);
     bool pending=config_dirty;
-    memcpy(snapshot,gauge_settings,sizeof(gauge_settings));config_dirty=false;
+    memcpy(snapshot,gauge_settings,DASH_LEGACY_SLOTS*sizeof(gauge_config_t));config_dirty=false;
     portEXIT_CRITICAL(&config_mux);
     return pending;
 }
@@ -184,29 +185,46 @@ bool gauge_config_store_snapshot(const gauge_config_t *snapshot) {
     nvs_handle_t handle;
     bool ok=false;
     if(nvs_open("dash_gauges",NVS_READWRITE,&handle)==ESP_OK) {
-        ok=nvs_set_blob(handle,"slots_v3",snapshot,sizeof(gauge_settings))==ESP_OK && nvs_commit(handle)==ESP_OK;
+        ok=nvs_set_blob(handle,"slots_v3",snapshot,DASH_LEGACY_SLOTS*sizeof(gauge_config_t))==ESP_OK && nvs_commit(handle)==ESP_OK;
         nvs_close(handle);
     }
     return ok;
 }
 bool gauge_config_save(void) {
-    gauge_config_t snapshot[GAUGE_SLOTS];
+    gauge_config_t snapshot[DASH_LEGACY_SLOTS];
     if(!gauge_config_take_snapshot(snapshot))return true;
     bool ok=gauge_config_store_snapshot(snapshot);
     if(!ok)gauge_config_retry();
     return ok;
 }
-bool gauge_config_snapshot_valid(const gauge_config_t *slots) {
-    for(unsigned i=0;i<GAUGE_SLOTS;i++){
-        const gauge_config_t *c=&slots[i];
+bool gauge_config_valid(const gauge_config_t *c) {
+        if(!c)return false;
         if(c->channel>=GAUGE_CHANNEL_COUNT || c->normal_color>=16 || c->warn_low_color>=16 ||
            c->danger_low_color>=16 || c->warn_high_color>=16 || c->danger_high_color>=16 ||
            !isfinite(c->min_value) || !isfinite(c->max_value) || c->max_value<=c->min_value ||
            !isfinite(c->warn_low) || !isfinite(c->danger_low) || !isfinite(c->warn_high) ||
            !isfinite(c->danger_high) || c->alternate_unit>1 ||
            (c->alternate_unit && !gauge_has_alternate(c->channel)))return false;
-    }
     return true;
+}
+bool gauge_config_snapshot_valid(const gauge_config_t *slots) {
+    for(unsigned i=0;i<DASH_LEGACY_SLOTS;i++)if(!gauge_config_valid(&slots[i]))return false;
+    return true;
+}
+bool gauge_config_take_extra(unsigned slot,gauge_config_t *out) {
+    if(slot<DASH_LEGACY_SLOTS||slot>=GAUGE_SLOTS||!out)return false;
+    portENTER_CRITICAL(&config_mux);
+    *out=gauge_settings[slot];
+    bool pending=(extra_dirty&(1u<<slot))!=0;extra_dirty&=~(1u<<slot);
+    portEXIT_CRITICAL(&config_mux);return pending;
+}
+void gauge_config_retry_extra(unsigned slot) {
+    if(slot<DASH_LEGACY_SLOTS||slot>=GAUGE_SLOTS)return;
+    portENTER_CRITICAL(&config_mux);extra_dirty|=1u<<slot;portEXIT_CRITICAL(&config_mux);
+}
+void gauge_config_restore_extra(unsigned slot,const gauge_config_t *cfg) {
+    if(slot<DASH_LEGACY_SLOTS||slot>=GAUGE_SLOTS||!gauge_config_valid(cfg))return;
+    portENTER_CRITICAL(&config_mux);gauge_settings[slot]=*cfg;extra_dirty&=~(1u<<slot);portEXIT_CRITICAL(&config_mux);
 }
 
 typedef struct {
@@ -220,6 +238,7 @@ typedef struct {
 void gauge_config_init(void)
 {
     for (int i=0;i<GAUGE_SLOTS;i++) gauge_config_reset_slot(i);
+    config_dirty=false;extra_dirty=0;
     esp_err_t err=nvs_flash_init();
     if (err==ESP_ERR_NVS_NO_FREE_PAGES || err==ESP_ERR_NVS_NEW_VERSION_FOUND) {
         /* Never erase unrelated NVS content just to initialize dash settings. */
@@ -228,7 +247,7 @@ void gauge_config_init(void)
     if (err!=ESP_OK) return;
     nvs_handle_t handle;
     if (nvs_open("dash_gauges",NVS_READONLY,&handle)!=ESP_OK) return;
-    gauge_config_t stored[GAUGE_SLOTS];
+    gauge_config_t stored[DASH_LEGACY_SLOTS];
     size_t length=sizeof(stored);
     bool old_v2 = false;
     esp_err_t read_err = nvs_get_blob(handle,"slots_v3",stored,&length);
@@ -238,7 +257,7 @@ void gauge_config_init(void)
         old_v2 = true;
     }
     if (read_err==ESP_OK && length==sizeof(stored)) {
-        for(int i=0;i<GAUGE_SLOTS;i++) {
+        for(int i=0;i<DASH_LEGACY_SLOTS;i++) {
             gauge_config_t *c=&stored[i];
             if(c->channel>=GAUGE_CHANNEL_COUNT || c->normal_color>=16 || c->warn_low_color>=16 || c->danger_low_color>=16 || c->warn_high_color>=16 || c->danger_high_color>=16 ||
                !isfinite(c->min_value) || !isfinite(c->max_value) || c->max_value<=c->min_value ||
@@ -248,10 +267,10 @@ void gauge_config_init(void)
         }
     }
     else {
-        legacy_gauge_config_t old[GAUGE_SLOTS];
+        legacy_gauge_config_t old[DASH_LEGACY_SLOTS];
         size_t old_length = sizeof(old);
         if (nvs_get_blob(handle, "slots_v1", old, &old_length) == ESP_OK && old_length == sizeof(old)) {
-            for (int i = 0; i < GAUGE_SLOTS; ++i) {
+            for (int i = 0; i < DASH_LEGACY_SLOTS; ++i) {
                 const legacy_gauge_config_t *o = &old[i];
                 if (o->channel >= GAUGE_CHANNEL_COUNT || o->normal_color >= 8 ||
                     o->warning_color >= 8 || o->danger_color >= 8 ||

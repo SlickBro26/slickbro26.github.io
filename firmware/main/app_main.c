@@ -9,6 +9,7 @@
 #include "remote_io.h"
 #include "gauge_config.h"
 #include "page_fonts.h"
+#include "dash_layout.h"
 #include "dash_preferences.h"
 #include "esp_app_desc.h"
 #include "ble_config.h"
@@ -36,6 +37,7 @@ void app_main(void)
     gauge_config_init();
     dash_prefs_init();
     page_fonts_init();
+    dash_layout_init();
     ecu_custom_load();
     ecu_data_init();
     esp_err_t can_err = can_interface_init();

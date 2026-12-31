@@ -18,6 +18,7 @@
 #include "nimble/nimble_port_freertos.h"
 #include "gauge_config.h"
 #include "page_fonts.h"
+#include "dash_layout.h"
 #include "dash_preferences.h"
 #include "ble_config.h"
 #include "ble_session.h"
@@ -51,6 +52,24 @@ static const ble_uuid128_t fonts_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5
 static const ble_uuid128_t bundle_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x18,0x00,0x00,0xa1);
 static const ble_uuid128_t password_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x19,0x00,0x00,0xa1);
 static const ble_uuid128_t save_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1a,0x00,0x00,0xa1);
+
+static const ble_uuid128_t layout_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1b,0x00,0x00,0xa1);
+
+static int layout_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    (void)conn;(void)attr;(void)arg;
+    uint8_t b[DASH_LAYOUT_PACKET_LEN];
+    if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR) {
+        dash_layout_pack(b);
+        return os_mbuf_append(ctxt->om,b,sizeof(b))==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR) {
+        if(OS_MBUF_PKTLEN(ctxt->om)!=sizeof(b)||ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0)
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        if(!dash_layout_unpack(b,sizeof(b)))return BLE_ATT_ERR_UNLIKELY;
+        settings_changed();ui_dirty=true;return 0;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
+}
 
 /* Binary little-endian packet, exactly 34 bytes:
    version, slot, channel, normal, warnLow, dangerLow, warnHigh, dangerHigh,
@@ -261,6 +280,7 @@ WRAP(prefs)
 WRAP(bundle)
 WRAP(password)
 WRAP(save)
+WRAP(layout)
 #define SEC_READ (BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_READ_ENC|BLE_GATT_CHR_F_READ_AUTHEN)
 #define SEC_WRITE (BLE_GATT_CHR_F_WRITE|BLE_GATT_CHR_F_WRITE_ENC|BLE_GATT_CHR_F_WRITE_AUTHEN)
 static const struct ble_gatt_svc_def services[]={
@@ -274,6 +294,7 @@ static const struct ble_gatt_svc_def services[]={
         {.uuid=&bundle_uuid.u,.access_cb=bundle_guard,.flags=SEC_WRITE},
         {.uuid=&password_uuid.u,.access_cb=password_guard,.flags=SEC_READ|SEC_WRITE},
         {.uuid=&save_uuid.u,.access_cb=save_guard,.flags=SEC_READ},
+        {.uuid=&layout_uuid.u,.access_cb=layout_guard,.flags=SEC_READ|SEC_WRITE},
         {0}
     }}, {0}
 };

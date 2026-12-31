@@ -3,7 +3,9 @@
 #include <stdbool.h>
 #include "ecu_data.h"
 
-#define GAUGE_SLOTS 6
+#include "dash_layout.h"
+
+#define GAUGE_SLOTS DASH_TOTAL_SLOTS
 #define GAUGE_CHANNEL_COUNT 130
 
 typedef struct {
@@ -30,7 +32,12 @@ bool gauge_config_save(void);
 bool gauge_config_take_snapshot(gauge_config_t *snapshot);
 void gauge_config_retry(void);
 bool gauge_config_store_snapshot(const gauge_config_t *snapshot);
+/* Legacy snapshot API covers exactly DASH_LEGACY_SLOTS, never the new slots. */
 bool gauge_config_snapshot_valid(const gauge_config_t *snapshot);
+bool gauge_config_valid(const gauge_config_t *cfg);
+bool gauge_config_take_extra(unsigned slot,gauge_config_t *out);
+void gauge_config_retry_extra(unsigned slot);
+void gauge_config_restore_extra(unsigned slot,const gauge_config_t *cfg);
 void gauge_config_get(unsigned slot,gauge_config_t *out);
 void gauge_config_set(unsigned slot,const gauge_config_t *in);
 void gauge_config_reset_slot(int slot);

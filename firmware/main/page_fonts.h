@@ -14,7 +14,7 @@ void page_fonts_get(uint8_t *levels);
 bool page_fonts_set(unsigned page, uint8_t level);
 bool page_fonts_replace(const uint8_t *levels);
 void page_fonts_reset(void);
-/* Requested size for the four original UI font roles (14, 16, 20, 28 px). */
+/* Requested size for the original UI font roles (14, 16, 20, 28 px) and new 36 px single-gauge role. */
 unsigned page_font_target_size(unsigned original, uint8_t level);
 /* Wire protocol is independent of existing gauge/BLE config packet. */
 void page_fonts_pack(uint8_t *packet);

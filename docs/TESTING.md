@@ -109,3 +109,22 @@ The owner reported **all delivered RC3 hardware acceptance checklist items passe
 - Extended bench-only conditions not specifically documented in the delivered checklist (four-device eviction test, physical power-cut fault injection, measured NVS wear/space, detailed timeout/fault sequences, automotive environmental/EMC and independent security qualification) are not claimed as tested. Preserve their regression coverage and pending bench checks.
 - Artifact: `megasquirt_amoled_dash_v6.3.bin`, 2,394,096 bytes. SHA-256: `e9a4b91bf6f8f4d4114ea2a14c3e4cdf6ed6ed4c9545ed0e8986933e8d9496c2`.
 - Stable release: [V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3); previous V6.2 remains available. Candidate tags/releases are not created. Subsequent documentation updates do not alter the accepted firmware or web implementation.
+
+## V6.4 development acceptance
+
+Host checks: existing C test groups plus exhaustive 6 × 4^6 page combinations, stable slot mapping, range/packet validation, retained extra slot records, retry/latest-save behavior, grouped gauge/alarms, and original slot record sizes; Node mock GATT checks sparse IDs, hidden drafts, max pages, optional layout characteristic and legacy fallback. Source contracts verify new characteristic remains protected. Mobile Chromium integration test extended, but local launch failed (Chromium executable missing); existing CMake splash fixture could not run (CMake absent). No ESP-IDF build or physical result is claimed.
+
+Before an approved release, complete these tests parked on stable power:
+
+| Test | Required result |
+| --- | --- |
+| Upgrade from accepted V6.3 via OTA | Default stays two mirrored arcs + four bars, original six settings, palette, font levels, custom CAN mapping, OTA password and bonds retained. No white flash. |
+| Layout change live | Select 1, 2, 3, 4 gauges on each of six pages, save. Verify placement, values, range/fill, CAN status, correct units, long titles, precision, all font levels. Two/four layouts visually match stable. |
+| Maximum navigation | Set six pages of four (24 gauges); swipe both directions through eight logical pages, including adjacent identical templates. No leftover values, tearing, lag, accidental AUX toggle or freeze. Verify double-tap only on all gauge pages. |
+| Hide and restore | Configure unique high-ID gauge settings, reduce layout count and page count, reboot, restore. All hidden saved channels, thresholds, RGB, names, precision, placement, smoothing and extra page font levels return; hidden runtime restarts cleanly. |
+| Pairing and OTA | Old bonded phone reconnects after upgrade; new phone only gets passkey on trailing Configuration page at any count. Verify dynamic page count, authenticated writes, save acknowledgement and OTA recovery. Test browser legacy fallback on V6.3 separately. |
+| Stale CAN and alarms | Interrupt/restart CAN; every enabled gauge displays -- when its source is stale. Raw alarm timing and smoothing remain independent when swiping. |
+| NVS and memory | Configure all 24 slots, all colors, custom CAN maps, three bonds, and long names; repeated save/reboot/OTA. Check NVS free entries, internal heap/DMA and serial errors. Verify legacy recovery journal has adequate headroom and save confirmation never falsely succeeds. |
+| Rollback | After a verified save only, roll back to V6.3 and check legacy six slots and bonds. Restore V6.4 and check hidden extra records remain. |
+
+Do not publish V6.4 or replace the canonical configuration webpage without the owner's approval.

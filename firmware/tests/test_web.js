@@ -71,7 +71,35 @@ const set=(id,v)=>get(id).value=v;
  await run('loadSecurity()');assert.equal(get('otaPassword').value,'first-password-123');assert.equal(get('otaPassword').type,'password');
  set('otaPassword','short');await assert.rejects(run('saveSecurity()'),/12–63/);
  set('otaPassword','new-password-123');await run('saveSecurity()');assert.equal(String.fromCharCode(...credential),'new-password-123');
+ // V6.4: custom page layouts and stable, sparse gauge IDs.
+ sandbox.mocks.pageLayout={async readValue(){return read('layout',()=>Uint8Array.of(1,2,2,4,2,2,2,2,1,1,1,1))},async writeValueWithResponse(x){write('layout',x)}};
+ await run('loadPages()');assert.deepEqual(get('slot').items.map(x=>x.value),['0','1','2','3','4','5']);
+ set('pageCount',6);get('pageCount').onchange();assert.equal(get('pageRow5').hidden,false);
+ for(let i=0;i<6;i++)set('pageLayout'+i,4);
+ await run('savePages()');assert.equal(get('slot').items.length,24);
+ assert.deepEqual(get('slot').items.slice(0,8).map(x=>x.value),['0','1','6','7','2','3','4','5']);
+ assert.equal(get('slot').items.at(-1).value,'23');
+ set('slot',23);get('slot').onchange();await new Promise(r=>setImmediate(r));
+ assert.equal(run('selectedSlot'),23);set('gaugeName','Last gauge');await run('saveGauge()');
+ assert.equal(records.get('g23')[1],23);
+ assert.equal(records.get('p1:47')[2],47);
+ set('gaugeName','Hidden draft');set('pageCount',1);get('pageCount').onchange();set('pageLayout0',1);
+ await run('savePages()');assert.equal(get('slot').items.length,1);assert.equal(run('selectedSlot'),0);
+ assert.equal(get('pageRow5').hidden,true);
+ assert.equal(records.get('layout')[7],4); // hidden page's layout retained
+ set('pageCount',6);set('pageLayout0',3);await run('savePages()');
+ assert.equal(get('slot').items.length,23);
+ assert.deepEqual(get('slot').items.slice(0,3).map(x=>x.value),['0','1','6']);
+ set('slot',23);get('slot').onchange();assert.equal(get('gaugeName').value,'Hidden draft');
+ await run('loadFonts()');set('extraFont3',3);await run('saveFonts()');assert.equal(records.get('layout')[11],3);
+ assert.equal(records.get('layout')[2],3);
+ // Out-of-range records are rejected before any UI remapping.
+ const valid=records.get('layout').slice();const corrupt=valid.slice();corrupt[7]=0;records.set('layout',corrupt);
+ await assert.rejects(run('loadPages()'),/Invalid page layout/);records.set('layout',valid);
+ // Old firmware still exposes exactly six original gauge IDs.
+ delete sandbox.mocks.pageLayout;await run('applyLayoutRecord(null)');assert.equal(get('slot').items.length,6);
+ assert.equal(get('slot').items.at(-1).value,'5');
  run('disconnected()');assert.equal(get('otaPassword').value,'');
  run('disconnected()');assert.equal(get('save').disabled,true);
- console.log('Browser-script mock-GATT tests passed: gauge drafts, conditional alarms, RGB, brightness, fonts, names, CAN mapping and injector duty.');
+ console.log('Browser-script mock-GATT tests passed: gauge drafts, conditional alarms, RGB, brightness, fonts, names, CAN mapping, injector duty, configurable pages, hidden drafts and legacy fallback.');
 })().catch(e=>{console.error(e);process.exitCode=1});

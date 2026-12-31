@@ -65,8 +65,8 @@ int main(void) {
     assert(page_fonts_set(0,2));fail_stage=3;page_fonts_save_pending();
     assert(page_fonts_set(0,0));fail_stage=0;page_fonts_save_pending();
     page_fonts_init();expect(0,1,1,1);
-    const unsigned roles[]={14,16,20,28};
-    for(unsigned i=0;i<4;i++) {
+    const unsigned roles[]={14,16,20,28,36};
+    for(unsigned i=0;i<sizeof(roles)/sizeof(roles[0]);i++) {
         assert(page_font_target_size(roles[i],1)==roles[i]);
         assert(page_font_target_size(roles[i],0)<roles[i]);
         assert(page_font_target_size(roles[i],2)>roles[i]);

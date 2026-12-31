@@ -24,13 +24,16 @@ const path=require('node:path');
     const mk=(n)=>({async readValue(){let b;
        if(n==='12')b=u([slot]);if(n==='13')b=get('g'+slot,()=>makeGauge(slot));if(n==='14')b=get('c'+customSlot,()=>makeCustom(customSlot));
        if(n==='15')b=get('engine',()=>u(4));if(n==='16')b=get('fonts',()=>u([1,1,1,1,1]));
-       if(n==='17')b=get('p'+kind+':'+index,()=>makePref(kind,index));return v(b.slice())},
+       if(n==='17')b=get('p'+kind+':'+index,()=>makePref(kind,index));
+       if(n==='19')b=u(Array.from('mock-pass-123456',c=>c.charCodeAt(0)));
+       if(n==='1a')b=u([0]);if(n==='1b')b=get('layout',()=>u([1,2,2,4,2,2,2,2,1,1,1,1]));return v(b.slice())},
       async writeValueWithResponse(b){if(n==='12')slot=b[0];if(n==='13'){if(b[1]!==slot)throw Error('Wrong slot');save('g'+slot,b)}
        if(n==='14'){if(b.length===1)customSlot=b[0];else save('c'+customSlot,b)}
-       if(n==='15')save('engine',b);if(n==='16')save('fonts',b);
+       if(n==='15')save('engine',b);if(n==='16')save('fonts',b);if(n==='1b')save('layout',b);
+       if(n==='18'){const i=b[1];save('g'+i,b.slice(0,34));save('p0:'+i,b.slice(34,56));save('p1:'+(i*2),b.slice(56,81));save('p1:'+(i*2+1),b.slice(81));}
        if(n==='17'){if(b.length===2){kind=b[0];index=b[1]}else{if(b[1]!==kind||b[2]!==index)throw Error('Wrong preference selection');save('p'+kind+':'+index,b)}}}});
     let disconnect;
-    const service={async getCharacteristic(id){const n=id.slice(6,8);if(['18','19','1a'].includes(n))throw new DOMException('Not found','NotFoundError');return mk(n)}};
+    const service={async getCharacteristic(id){const n=id.slice(6,8);if(!window.mockModern&&['18','19','1a','1b'].includes(n))throw new DOMException('Not found','NotFoundError');return mk(n)}};
     const device={addEventListener(n,f){disconnect=f},gatt:{async connect(){return {async getPrimaryService(){return service}}},disconnect(){disconnect?.()}}};
     Object.defineProperty(navigator,'bluetooth',{value:{async requestDevice(){return device}},configurable:true});
     window.mockWrites=writes;
@@ -100,8 +103,38 @@ const path=require('node:path');
     await page.locator('[data-tab=gauges]').click();await page.locator('[data-sub=layout]').click();await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'/tmp/v62_layout.png',fullPage:true});
     await page.locator('[data-tab=display]').click();await page.locator('[data-sub=palette]').click();await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'/tmp/v62_palette.png',fullPage:true});
   }
+  assert.equal(await page.locator('#pagesTab').isHidden(),true);
   await page.locator('#connect').click();assert.equal(await page.locator('#save').isDisabled(),true);
+  // Same frontend reconnects to an authenticated V6.4 service and reveals Pages.
+  await page.evaluate(()=>window.mockModern=true);
+  await page.locator('#connect').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('V6.4'));
+  await page.locator('[data-tab=display]').click();await page.locator('#pagesTab').click();
+  await page.locator('#pageCount').selectOption('6');
+  for(let i=0;i<6;i++)await page.locator('#pageLayout'+i).selectOption('4');
+  await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  assert.equal(await page.locator('#slot option').count(),24);
+  assert.equal(await page.locator('#slot option').nth(2).getAttribute('value'),'6');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if(process.env.SCREENSHOTS)await page.screenshot({path:'/tmp/v64_pages.png',fullPage:true});
+  await page.locator('[data-tab=gauges]').click();await page.locator('[data-sub=layout]').click();
+  await page.locator('#slot').selectOption('23');await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  await page.locator('#gaugeName').fill('Page six last');await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  writes=await page.evaluate(()=>window.mockWrites);assert.equal(get('g23')[1],23);
+  await page.locator('#gaugeName').fill('Keep this draft');
+  await page.locator('[data-tab=display]').click();await page.locator('#pagesTab').click();
+  await page.locator('#pageCount').selectOption('1');await page.locator('#pageLayout0').selectOption('3');
+  await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  assert.equal(await page.locator('#slot option').count(),3);
+  assert.equal(await page.locator('#pageRow5').isHidden(),true);
+  await page.locator('#pageCount').selectOption('6');
+  await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  await page.locator('[data-tab=gauges]').click();await page.locator('#slot').selectOption('23');
+  assert.equal(await page.locator('#gaugeName').inputValue(),'Keep this draft');
+  await page.locator('[data-tab=display]').click();await page.locator('[data-sub=fonts]').click();
+  await page.locator('#extraFont3').selectOption('3');await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  writes=await page.evaluate(()=>window.mockWrites);assert.equal(get('layout')[11],3);
+  await page.locator('#connect').click();assert.equal(await page.locator('#pagesTab').isHidden(),true);
   assert.deepEqual(errors,[]);
-  console.log('Mobile Chromium mock-GATT tests passed: gauge drafts, precision, conditional alarms, RGB palette, brightness, fonts, aliases, CAN mapping, injector duty, disconnect.');
+  console.log('Mobile Chromium mock-GATT tests passed: gauge drafts, precision, conditional alarms, RGB palette, brightness, fonts, aliases, CAN mapping, injector duty, V6.4 dynamic pages and hidden drafts, disconnect.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

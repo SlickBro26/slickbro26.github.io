@@ -13,17 +13,18 @@ Phone Web Bluetooth → NimBLE GATT callbacks → validated shared configuration
 | ecu_data.c / realtime_fields.inc | Simple and realtime decoding, timestamps, cached frames, custom mappings, snapshot/freshness and derived boost. |
 | gauge_config.c | Stable 130 channel IDs and defaults, base settings, NVS migration, units and derived channel access. |
 | dash_preferences.c | Shared RGB palette, names, per-slot precision/unit placement/smoothing, alarm gates and timing, brightness, NVS. This is the single alarm/color implementation used by the UI. |
-| page_fonts.c | Four independent font levels, font packet, deferred NVS persistence. |
+| page_fonts.c | Original four independent font presets, legacy font packet, deferred NVS persistence. |
+| dash_layout.c | V6.4 validated page count/layout, stable slot mapping and extra-page font preferences; versioned record and deferred saves. |
 | custom_sensors.c | Save/load 12 custom CAN mappings and injection events. |
-| dash_ui.c | Four LVGL screens, fonts, instant swipes, gesture/tap cancellation, display rendering, setup editor, OTA request. |
-| ble_config.c | NimBLE service and six GATT characteristics, packet validation, custom save task. |
+| dash_ui.c | Six reusable LVGL templates (four gauge layouts plus I/O and setup), fonts, instant swipes, gesture/tap cancellation, display rendering, setup editor, OTA request. |
+| ble_config.c | NimBLE service and ten protected GATT characteristics (V6.4), packet validation and RAM edits. |
 | wifi_ota.c | On-demand AP, HTTP application upload, boot partition selection, reboot, rollback confirmation. |
 | remote_io.c | Four local simulated AUX states only. |
 | splash_image.c / splash.rgb565 | Embedded full-screen RGB565 splash. |
 
 ## Task ownership
 
-The Waveshare BSP adapter owns LVGL timing/task; app_main takes BSP display lock before manipulating UI. CAN RX task uses a critical section for cache writes/snapshot. Base gauge, preference and font stores use separate critical sections for state copies; app_main writes their pending NVS snapshots outside those critical sections. BLE host callbacks update validated state; a separate BLE save task writes custom mappings/injector events. Do not move network or flash I/O into critical sections or LVGL callbacks. Cross-module multi-record edits are not transactional (see known issues).
+The Waveshare BSP adapter owns LVGL timing/task; app_main takes BSP display lock before manipulating UI. CAN RX task uses a critical section for cache writes/snapshot. Base gauge, preference and font stores use separate critical sections for state copies; app_main writes their pending NVS snapshots outside those critical sections. BLE host callbacks update validated state; app_main also writes custom mappings/injector events. Do not move network or flash I/O into critical sections or LVGL callbacks. Cross-module multi-record edits are not transactional (see known issues).
 
 ## Startup and OTA
 V6.3 patches a generated copy of BSP 3.0.2 at CMake configure time, leaving the upstream source intact. It changes the init brightness and display-on anchors to dark/off and fails on missing or duplicated anchors. UI creates the original splash under display lock, explicitly refreshes, applies saved brightness and reveals the panel. app_main times the splash for 1.5 s and retries transition if necessary. Owner reported cold boot and OTA startup checks passed on the accepted candidate.
@@ -42,3 +43,8 @@ App main is the sole normal settings writer and OTA reboot owner; BLE callbacks 
 ## RC3 Bluetooth reconnection
 
 NimBLE manages persistent authenticated LE bonds using its own NVS records in the existing partition. It can remember three peers; the existing single-active-session restriction and protected GATT characteristics remain. A restored encrypted/authenticated link needs no passkey; new/replacement authentication remains page-4-only and blocked during OTA. On page 4 the firmware also requests security immediately after accepting a connection. Native bond storage (including selective stale-peer deletion on an authorized repeat-pairing event) runs in NimBLE's host context, never the LVGL task or application settings writer. No application NVS keys or packet formats are changed. Owner reported persistent bonds across power cycles and OTA in the RC3 acceptance checklist. Detailed NVS space/wear and full-store eviction measurements remain separate bench items.
+
+
+## V6.4 layout development
+
+See [configurable gauge pages](V6.4_LAYOUTS.md) for visual geometry, stable slot mapping, page navigation and migration. Existing V6.3 6-slot NVS blobs/journals and four-font record stay byte-for-byte compatible. Additional gauge records (IDs 6–23) are independent combined records; new page layout configuration is separate. New pairing is permitted only on the trailing Configuration page. The fixed Remote I/O and OTA behavior are unchanged; UI lock ownership, deferred settings saves and raw alarm evaluation are retained. Target compile and hardware memory/performance checks pending.

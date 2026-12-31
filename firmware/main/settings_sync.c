@@ -2,6 +2,7 @@
 #include "gauge_config.h"
 #include "dash_preferences.h"
 #include "page_fonts.h"
+#include "dash_layout.h"
 #include "ota_credentials.h"
 #include <stdatomic.h>
 
@@ -19,7 +20,8 @@ bool settings_save_pending(void) {
     bool fonts=page_fonts_save_pending();
     bool custom=ecu_custom_save_pending();
     bool credentials=ota_credentials_save_pending();
-    bool ok=config && fonts && custom && credentials;
+    bool layout=dash_layout_save_pending();
+    bool ok=config && fonts && custom && credentials && layout;
     if(ok) atomic_store(&committed,cutoff);
     atomic_store(&failed,!ok);
     return ok && atomic_load(&revision)==cutoff;

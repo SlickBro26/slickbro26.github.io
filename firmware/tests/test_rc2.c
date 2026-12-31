@@ -2,6 +2,7 @@
 #include "gauge_config.h"
 #include "dash_preferences.h"
 #include "page_fonts.h"
+#include "dash_layout.h"
 #include "ota_credentials.h"
 #include "settings_sync.h"
 #include "ota_policy.h"
@@ -15,7 +16,8 @@
 
 typedef struct { const char *name; unsigned ns; unsigned char bytes[4096];size_t n; } blob_t;
 static blob_t blobs[]={{.name="slots_v3",.ns=1},{.name="can_custom_v1",.ns=1},{.name="can_tx_v1",.ns=1},{.name="inj_events_v1",.ns=1},
- {.name="prefs_v1",.ns=2},{.name="cfg_tx_v1",.ns=2},{.name="fonts_v1",.ns=3},{.name="password_v1",.ns=4}};
+ {.name="prefs_v1",.ns=2},{.name="cfg_tx_v1",.ns=2},{.name="fonts_v1",.ns=3},{.name="password_v1",.ns=4},{.name="layout_v1",.ns=3},
+ {.name="g06_v1",.ns=2},{.name="g23_v1",.ns=2}};
 static unsigned fail_open,fail_set,fail_commit,sets,commits,opens;
 static bool change_during_save;
 static blob_t *find_blob(unsigned ns,const char *key){
@@ -56,7 +58,7 @@ static bool save_cb(void){called=called*10+1;return save_ok;}
 static bool blank_cb(void){called=called*10+2;return blank_ok;}
 static bool wifi_cb(void){called=called*10+3;return wifi_ok;}
 int main(void){
-    gauge_config_init();dash_prefs_init();page_fonts_init();ecu_custom_load();
+    gauge_config_init();dash_prefs_init();page_fonts_init();dash_layout_init();ecu_custom_load();
     ota_credentials_init();
     char password[OTA_PASSWORD_MAX+1];assert(ota_password_get(password));
     assert(strcmp(password,"abababababababababababab")==0&&strlen(password)==24);
@@ -109,6 +111,86 @@ int main(void){
     gauge_config_init();dash_prefs_init();dash_slot_snapshot(1,&actual,&pref);
     assert(actual.warn_high==18&&pref.gauge.smoothing==85);
 
+    /* Legacy records stay the same length. Additional slot records retain
+       independent settings, even while their pages or positions are hidden. */
+    size_t legacy_len=find_blob(1,"slots_v3")->n;
+    size_t prefs_len=find_blob(2,"prefs_v1")->n;
+    assert(legacy_len==216 && legacy_len==6*sizeof(gauge_config_t));
+    assert(prefs_len==2856); /* V6.3 ABI: unchanged legacy preference record. */
+    dash_layout_t layout;dash_layout_get(&layout);
+    assert(layout.count==2 && layout.gauges[0]==2 && layout.gauges[1]==4);
+    uint8_t lp[DASH_LAYOUT_PACKET_LEN];dash_layout_pack(lp);
+    assert(lp[0]==1&&lp[1]==2);
+    lp[1]=6;for(unsigned i=2;i<8;i++)lp[i]=4;
+    assert(dash_layout_unpack(lp,sizeof(lp)));
+    dash_layout_get(&layout);
+    bool seen[GAUGE_SLOTS]={0};
+    for(unsigned i=0;i<6;i++)for(unsigned j=0;j<4;j++){
+        int slot=dash_layout_slot(i,j);assert(slot>=0&&slot<GAUGE_SLOTS&&!seen[slot]);seen[slot]=true;
+        assert(dash_layout_visible(&layout,(unsigned)slot));
+    }
+    assert(dash_layout_slot(0,0)==0&&dash_layout_slot(0,1)==1&&dash_layout_slot(1,0)==2);
+    assert(dash_layout_next(&layout,0,-1)==7&&dash_layout_next(&layout,7,1)==0);
+    assert(dash_layout_view(&layout,6)==DASH_VIEW_IO&&dash_layout_view(&layout,7)==DASH_VIEW_CONFIG);
+    assert(dash_layout_slot(6,0)==-1&&dash_layout_slot(0,4)==-1);
+    lp[7]=0;assert(!dash_layout_unpack(lp,sizeof(lp)));lp[7]=4;
+    lp[11]=5;assert(!dash_layout_unpack(lp,sizeof(lp)));lp[11]=3;
+    assert(!dash_layout_unpack(lp,sizeof(lp)-1));assert(dash_layout_unpack(lp,sizeof(lp)));
+    for(unsigned i=0;i<2;i++){
+        unsigned id=i?23:6;
+        gauge_config_t x;gauge_config_get(id,&x);x.warn_high=x.max_value;
+        uint8_t p[22],lo[25],hi[25];dash_prefs_pack(PREF_GAUGE,id,p);dash_prefs_pack(PREF_ALARM,id*2,lo);dash_prefs_pack(PREF_ALARM,id*2+1,hi);
+        p[3]=(uint8_t)(i?70:40);memcpy(p+6,i?"Last":"Extra",i?5:6);hi[3]=1;hi[13]=0;hi[14]=CMP_GT;
+        assert(dash_gauge_bundle_apply(id,&x,p,lo,hi));
+    }
+    settings_changed();fail_set=1;assert(!settings_save_pending());assert(settings_status()==SETTINGS_RETRY);
+    assert(settings_save_pending()&&settings_status()==SETTINGS_SAVED);
+    assert(find_blob(1,"slots_v3")->n==legacy_len&&find_blob(2,"prefs_v1")->n==prefs_len);
+    lp[1]=1;lp[2]=1;assert(dash_layout_unpack(lp,sizeof(lp)));
+    dash_layout_t smaller;dash_layout_get(&smaller);
+    assert(!dash_layout_visible(&smaller,6)&&!dash_layout_visible(&smaller,23));
+    assert(dash_layout_view(&smaller,0)==DASH_VIEW_ONE);
+    assert(dash_layout_remap(&layout,&smaller,6)==1&&dash_layout_remap(&layout,&smaller,7)==2);
+    assert(dash_layout_remap(&layout,&smaller,4)==0);
+    settings_changed();assert(settings_save_pending());
+    gauge_config_init();dash_prefs_init();dash_layout_init();
+    dash_layout_get(&smaller);assert(smaller.count==1&&smaller.extra_fonts[3]==3);
+    lp[1]=6;lp[2]=3;assert(dash_layout_unpack(lp,sizeof(lp)));
+    dash_layout_get(&layout);assert(dash_layout_view(&layout,0)==DASH_VIEW_THREE);
+    assert(dash_layout_visible(&layout,6)&&dash_layout_visible(&layout,23));
+    gauge_config_t extra;slot_prefs_t extra_pref;dash_slot_snapshot(6,&extra,&extra_pref);
+    assert(!strcmp(extra_pref.title,"Extra")&&extra_pref.gauge.smoothing==40&&extra_pref.alarm[1].count==1);
+    dash_slot_snapshot(23,&extra,&extra_pref);assert(!strcmp(extra_pref.title,"Last")&&extra_pref.gauge.smoothing==70);
+    dash_slot_snapshot(1,&actual,&pref);assert(actual.warn_high==18&&pref.gauge.smoothing==85);
+    assert(!dash_prefs_pack(PREF_GAUGE,24,gp)&&!dash_prefs_pack(PREF_ALARM,48,a));
+
+    /* Layout NVS failure must not acknowledge the save, then retry newest state. */
+    lp[1]=5;assert(dash_layout_unpack(lp,sizeof(lp)));settings_changed();
+    fail_commit=1;assert(!settings_save_pending()&&settings_status()==SETTINGS_RETRY);
+    lp[1]=4;assert(dash_layout_unpack(lp,sizeof(lp)));settings_changed();
+    assert(settings_save_pending()&&settings_status()==SETTINGS_SAVED);
+    dash_layout_init();dash_layout_get(&layout);assert(layout.count==4);
+    unsigned layout_writes=sets;assert(settings_save_pending()&&sets==layout_writes);
+    /* Corrupt layout record must recover to original arrangement, not erase anything. */
+    blob_t *stored_layout=find_blob(3,"layout_v1");stored_layout->bytes[6]=0;
+    dash_layout_init();dash_layout_get(&layout);assert(layout.count==2&&layout.gauges[0]==2&&layout.gauges[1]==4);
+    dash_slot_snapshot(23,&extra,&extra_pref);assert(!strcmp(extra_pref.title,"Last"));
+    /* Exhaustively verify all 4^6 arrangements at every active page count. */
+    for(unsigned count=1;count<=DASH_MAX_GAUGE_PAGES;count++){
+        dash_layout_defaults(&layout);layout.count=(uint8_t)count;
+        for(unsigned mask=0;mask<4096;mask++){
+            unsigned expected=0;
+            for(unsigned i=0;i<6;i++){
+                layout.gauges[i]=(uint8_t)(1+((mask>>(2*i))&3));
+                if(i<count)expected+=layout.gauges[i];
+            }
+            unsigned visible=0;for(unsigned id=0;id<GAUGE_SLOTS;id++)visible+=dash_layout_visible(&layout,id);
+            assert(visible==expected);
+            assert(dash_layout_next(&layout,count+1,1)==0&&dash_layout_next(&layout,0,-1)==count+1);
+            assert(dash_layout_view(&layout,count)==DASH_VIEW_IO&&dash_layout_view(&layout,count+1)==DASH_VIEW_CONFIG);
+        }
+    }
+
     /* Same logical strings/struct fields, different padding and unused string bytes:
        smoothing and alarm timing must not reset. */
     gauge_runtime_t runtime={0};engine_runtime_t engine={0};ecu_data_t d={0};uint8_t color;
@@ -158,6 +240,6 @@ int main(void){
     save_ok=true;called=0;assert(ota_handoff(save_cb,blank_cb,wifi_cb)==OTA_HANDOFF_DISPLAY_FAILED&&called==12);
     blank_ok=true;called=0;assert(ota_handoff(save_cb,blank_cb,wifi_cb)==OTA_HANDOFF_WIFI_FAILED&&called==123);
     wifi_ok=true;called=0;assert(ota_handoff(save_cb,blank_cb,wifi_cb)==OTA_HANDOFF_OK&&called==123);
-    puts("RC2: NVS retry, latest edit, password validation/persistence, grouped edit, padding, session isolation, bond policy and OTA deadline/handoff tests passed");
+    puts("RC2: NVS retry, latest edit, password validation/persistence, grouped edit, padding, session isolation, bond policy, OTA deadline/handoff and V6.4 page/slot migration tests passed");
     return 0;
 }

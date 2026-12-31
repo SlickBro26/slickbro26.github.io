@@ -6,6 +6,7 @@ idf_component_register(
         "gauge_config.c"
         "dash_preferences.c"
         "page_fonts.c"
+        "dash_layout.c"
         "ble_config.c"
         "ble_session.c"
         "wifi_ota.c"

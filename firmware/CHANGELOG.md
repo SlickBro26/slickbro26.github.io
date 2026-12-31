@@ -29,7 +29,7 @@ are not additional releases.
 | 6.0 | v15_realtime_can | Realtime CAN groups, custom field mappings, duty calculation |
 | 6.1 | would have been V16 | Independent page font sizes and explicit version metadata |
 | 6.2 | — | Arc fill, gauge smoothing/precision/names/units, day/night brightness, conditional alarms, RGB palette and organized BLE menu |
-| 6.3 (development) | — | Dark panel initialization; reveal the existing splash only after its first render, using saved brightness; retry failed font saves; remove obsolete gauge code; document contracts and regression policy |
+| 6.3 | — | Dark panel initialization; reveal splash only after render; retry failed settings saves; authenticated BLE and persistent trusted-phone bonding; secure device-specific OTA, reliability checks, pinned dependencies and regression documentation |
 
 Firmware project version comes from version.txt using ESP-IDF's project version
 mechanism. Update the file, changelog and package filename together for each
@@ -43,7 +43,14 @@ future release; the boot log prints the embedded application version.
 - Field-wise runtime comparisons, lockfile from successful V6.3 build, regression tests. Development candidates remain Actions artifacts; final release only after approval.
 
 
-### V6.3 RC3 development (not built or released)
+### V6.3 RC3 — accepted stable release candidate
 - Remember up to three authenticated BLE peers in NVS; subsequent encrypted/authenticated reconnections do not require a new passkey.
 - New pairing and controlled stale-bond replacement still require page 4, Secure Connections and the displayed passkey; explicitly request security on page-4 connection.
 - Retain existing single-client and OTA restrictions, GATT protocol, gauge settings and version. Add bond-policy and source regressions plus Android hardware acceptance tests.
+
+
+### V6.3 stable — 2026-12-30
+- Owner reported all delivered RC3 hardware acceptance checks passed and approved stable publication.
+- Published artifact from [build 52881046374](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52881046374), exact source commit `0402bb55b07ffd3d055561638f926aedb4f2450c`, 2,394,096 bytes; SHA-256 `e9a4b91bf6f8f4d4114ea2a14c3e4cdf6ed6ed4c9545ed0e8986933e8d9496c2`. No new target build, no code or web changes after acceptance.
+- Release: [v6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3). Previous binaries remain available. See [hardware acceptance record](../docs/TESTING.md#v63-stable-acceptance--2026-12-30).
+- V6.4 will focus on gauge layout refinement; V7.0 physical CAN expansion remains separate.

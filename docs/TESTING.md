@@ -79,7 +79,7 @@ Use the new candidate artifact, not an earlier binary. Repeat all 23 owner check
 Host tests cannot exercise physical LCD DMA/lock behavior, pairing, flash wear, actual NVS power-loss behavior, Wi-Fi radio or bootloader rollback. Optional mobile DOM test also needs Chromium; run it when its executable is installed. Recovery-journal replay is verified using stubbed storage interruptions, not physical power cuts. Settings changed before a journal commits are not guaranteed durable; never downgrade mid-save.
 
 
-## RC3 focused Bluetooth acceptance (pending)
+## RC3 focused Bluetooth acceptance (owner accepted)
 
 2026-12-30: Owner reports RC2 hardware testing complete; only concern is Bluetooth. About four out of five connection attempts do not produce the Android passkey prompt, preventing connection. When the prompt appears, pairing works. RC2 disabled bonding, so reconnects always require fresh authentication. The repeated prompt is a plausible contributor, not proof of the Android-side root cause.
 
@@ -98,3 +98,14 @@ Use the existing canonical RC2 web page and approved RC3 app binary; record buil
 | Settings and OTA | Save a benign setting, verify Saved to flash, enter OTA using existing password, reinstall RC3 (or next approved candidate with unchanged security configuration). Reconnect after reboot without PIN and confirm settings. Check serial log for NVS, BLE and display allocation errors; no PINs/keys in logs. |
 
 Repeat affected RC2 regression tests (single controller, grouped save, OTA, cold boot and gauge-page navigation). No final V6.3 release until approved target build and hardware checks pass.
+
+
+## V6.3 stable acceptance — 2026-12-30
+
+The owner reported **all delivered RC3 hardware acceptance checklist items passed successfully** and explicitly approved the V6.3 release. The delivered candidate was built in [Actions run 52881046374](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52881046374) from commit `0402bb55b07ffd3d055561638f926aedb4f2450c` using ESP-IDF v6.1 for ESP32-S3. The artifact's archive digest, binary SHA-256 and build provenance were verified before delivery; the owner did not supply an independent device-flash hash or detailed serial logs. The stable release uses this exact binary, not a rebuild.
+
+- Build and all default host regressions (including the splash CMake fixture), dependency lock, ESP image metadata and OTA slot capacity checks: passed. No compiler warning lines found in the build log.
+- Owner-reported delivered hardware checklist: first pairing, repeated reconnection (15 attempts requested), phone/Chrome/Bluetooth restart, gauge power cycles (5 requested), pages 1 and 2, security and second-device pairing checks, saved settings, OTA reinstall and bond/settings/password retention, cold boot, normal gauge operation and no new freezes/errors passed.
+- Extended bench-only conditions not specifically documented in the delivered checklist (four-device eviction test, physical power-cut fault injection, measured NVS wear/space, detailed timeout/fault sequences, automotive environmental/EMC and independent security qualification) are not claimed as tested. Preserve their regression coverage and pending bench checks.
+- Artifact: `megasquirt_amoled_dash_v6.3.bin`, 2,394,096 bytes. SHA-256: `e9a4b91bf6f8f4d4114ea2a14c3e4cdf6ed6ed4c9545ed0e8986933e8d9496c2`.
+- Stable release: [V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3); previous V6.2 remains available. Candidate tags/releases are not created. Subsequent documentation updates do not alter the accepted firmware or web implementation.

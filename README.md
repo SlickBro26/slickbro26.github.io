@@ -12,8 +12,8 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 
 | | Version | Status |
 | --- | --- | --- |
-| Main branch | **[V6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2)** | Published compiled baseline; physical validation ongoing |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | RC1 checklist passed; RC2 owner hardware testing complete with intermittent Android pairing prompt concern; RC3 persistent bonding fix pending approved build |
+| Main branch | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.4) | **V6.4** | Gauge layout redesign planned; no layout decisions or firmware build yet |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
@@ -60,11 +60,11 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The live webpage now matches V6.3 RC2, including its pairing and OTA password controls. Updating the webpage does not constitute a firmware release.
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The current webpage is compatible with stable V6.3, including authenticated configuration and OTA password controls. New phones pair on page 4 once; trusted phones can reconnect without a passkey.
 
 ### Firmware updates
 
-Wi-Fi OTA is enabled only when requested from page 4. RC2: open page 4 to pair your phone, then read/change the unique OTA password under Display → Security in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
+Wi-Fi OTA is enabled only when requested from page 4. V6.3: open page 4 to pair a new phone, then read/change the unique OTA password under Display → Security in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
 
 For a device with the existing OTA partition layout, download the standalone application binary from [GitHub Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) or a successful development build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
 
@@ -111,7 +111,7 @@ The project uses a major.minor version system. Major increments mark new capabil
 | V6.0 | Expanded realtime CAN decoding, custom sensor mapping and injector duty |
 | V6.1 | Individual page font configuration and version metadata |
 | **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
-| **V6.3 (development)** | Prevent the startup white flash by holding the display dark until the splash is rendered; additional housekeeping pending |
+| **V6.3** | Dark splash startup, configuration and OTA reliability, authenticated Bluetooth with persistent phone bonding, pinned dependencies and regression coverage |
 
 The [full changelog](firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
 
@@ -122,12 +122,19 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Establish a verified ESP-IDF v6.1 compilation and regression-test workflow.
 - [x] Use manual-only firmware builds so changes can be batched into a test revision.
 - [x] Implement and compile the dark-start splash sequence.
-- [ ] Confirm the white-flash fix on cold boot, OTA reboot and night brightness.
-- [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target validation pending).
+- [x] Owner hardware acceptance: RC1 cold boot/OTA/brightness checks and RC3 cold boot and OTA regression checks passed.
+- [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target build passed).
 - [x] Add project guardrails, engineering docs and regression-test policy.
 - [x] Add regression coverage for font-save retries and the dark-start BSP patch.
-- [x] Implement OTA and Bluetooth configuration hardening in RC2 source. RC2 owner hardware testing complete; RC3 persistent Bluetooth bonding fix pending target and physical validation.
-- [x] Establish a manual release workflow and publish the V6.2 baseline with release notes and a standalone binary.
+- [x] Implement OTA and Bluetooth configuration hardening; RC3 persistent bonding, reconnection and OTA retention accepted on hardware.
+- [x] Establish manual release workflow; preserve V6.2 and publish V6.3 from the exact accepted binary without recompiling.
+
+### V6.4 — Gauge layout refinement
+
+- [ ] Confirm the owner's layout concept for pages 1 and 2 before implementing.
+- [ ] Preview the intended layouts on the 466 × 466 round display; preserve the current gauge assignments, configurable units, alarms, smoothing, naming, brightness, page font preferences and persisted settings where compatible.
+- [ ] Keep the existing configuration and simulated I/O pages and instant navigation unless the owner specifies otherwise; add tests for changed behavior.
+- [ ] Compile a development candidate only after owner approval and perform targeted hardware verification before release.
 
 ### V7.0 — CAN expansion
 
@@ -186,6 +193,6 @@ See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade i
 
 ## Important limitations
 
-This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. RC2 requires a displayed Bluetooth pairing code and a device-specific OTA password. RC3 retains these protections while remembering authenticated phones across restarts, pending target and bench verification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
+This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. V6.3 requires a displayed Bluetooth pairing code for new or stale pairings and a device-specific OTA password; it remembers up to three authenticated phones across restarts. The owner reports the delivered RC3 hardware checklist passed. This is not an independent security or environmental qualification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
 
 Built for an enthusiast's MicroSquirt-powered truck, with a focus on readable instrumentation, minimal dashboard clutter and straightforward configuration.

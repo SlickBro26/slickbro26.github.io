@@ -1,4 +1,4 @@
-# MicroSquirt AMOLED Dash — V6.3 (development)
+# MicroSquirt AMOLED Dash — V6.3
 
 **V6.3 boot fix:** keep the CO5300 display dark during BSP startup, render the
 existing splash before enabling the panel, and restore the saved brightness
@@ -36,19 +36,19 @@ to a fresh directory so sdkconfig.defaults is applied:
     idf.py build
 
 For a dash that already has the OTA partition layout, follow the existing OTA
-procedure. For RC2, open page 4 and pair the phone with the displayed code. Read/change the device-specific Wi-Fi password in Bluetooth Display > Security and wait for Saved to flash. With the vehicle parked, go to page 4 > ENABLE OTA. The display
+procedure. For V6.3, open page 4 and pair a new phone with the displayed code; a remembered authenticated phone can reconnect without another code. Read/change the device-specific Wi-Fi password in Bluetooth Display > Security and wait for Saved to flash. With the vehicle parked, go to page 4 > ENABLE OTA. The display
 blanks until reboot. Connect your PC to the MicroSquirt-Dash-OTA Wi-Fi network
-using the password from Bluetooth Display > Security (RC2) or the legacy configured password (v6.2), open http://192.168.4.1 and
+using the password from Bluetooth Display > Security (V6.3) or the legacy configured password (v6.2), open http://192.168.4.1 and
 upload **build/megasquirt_amoled_dash.bin** (not a bootloader or merged image).
 Alternatively, use idf.py -p COMx flash monitor over USB. Do not erase flash
 if you want to preserve NVS settings. No partition changes in this revision.
 
 Open the updated web/index.html from your existing HTTPS host using Chrome
 on Android. The Bluetooth connection is separate from your phone's Wi-Fi.
-For RC2 testing, host the branch HTML over HTTPS without changing the main GitHub Pages configuration. Legacy V6.2 remains supported; RC2 security/password controls require RC2 firmware.
+Use the single current HTTPS GitHub Pages interface for V6.3. The security/password controls require V6.3 firmware; legacy versions are archived in their original Git branches/tags.
 
 **Safety:** The dash is an auxiliary information display, not a primary
-engine-protection system. Configure protections in the ECU. Legacy BLE is unauthenticated; RC2 requests authenticated pairing. Use only in a trusted environment. Do not configure the dash or
+engine-protection system. Configure protections in the ECU. Legacy BLE is unauthenticated; V6.3 requires authenticated encrypted links and remembers paired phones. Use only in a trusted environment. Do not configure the dash or
 perform an OTA update while driving.
 
 Historical initial setup/OTA notes: [README_LEGACY.md](README_LEGACY.md).

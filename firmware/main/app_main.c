@@ -13,8 +13,21 @@
 #include "esp_app_desc.h"
 #include "ble_config.h"
 #include "wifi_ota.h"
+#include "ota_policy.h"
+#include "ota_credentials.h"
+#include "settings_sync.h"
+#include "esp_system.h"
+#include "esp_timer.h"
 
 static const char *TAG = "dash";
+
+static bool save_for_ota(void) {
+    char password[OTA_PASSWORD_MAX+1];
+    bool ok=settings_save_pending();
+    return ok && ota_password_get(password);
+}
+static bool blank_for_ota(void){return dash_ui_suspend_for_ota()==ESP_OK;}
+static bool start_ota_wifi(void){return wifi_ota_start()==ESP_OK;}
 
 void app_main(void)
 {
@@ -33,42 +46,51 @@ void app_main(void)
     lv_display_t *display = bsp_display_start();
     if (display == NULL) {
         ESP_LOGE(TAG, "Waveshare display/touch initialization failed");
-        return;
+        wifi_ota_reject_running_image();return;
     }
 
     ESP_LOGI(TAG, "Display initialized: 466x466");
-    dash_ui_create();
+    esp_err_t ui_err = dash_ui_create();
+    if (ui_err != ESP_OK) {
+        ESP_LOGE(TAG, "Dash startup failed: %s", esp_err_to_name(ui_err));
+        wifi_ota_reject_running_image();return;
+    }
     /* Main-task-controlled splash timeout avoids a stalled LVGL timer. */
     vTaskDelay(pdMS_TO_TICKS(1500));
-    dash_ui_finish_splash();
+    bool ready=false;
+    for(unsigned i=0;i<3 && !ready;i++)ready=dash_ui_finish_splash();
+    if(!ready){ESP_LOGE(TAG,"Splash transition failed");wifi_ota_reject_running_image();return;}
     wifi_ota_confirm_running_image();
     /* OTA is deliberately OFF at boot to preserve internal DMA memory. */
 
     /* LVGL's BSP adapter owns the LVGL task/tick. The app task only updates
        the data model; dash_ui_update() takes the BSP display lock. */
+    uint32_t last_save_attempt=0;
     while (1) {
         if (dash_ui_take_ota_request()) {
-            page_fonts_save_pending();
-            dash_prefs_save_pending();
-            gauge_config_save();
-            ESP_LOGW(TAG, "OTA requested: blanking display and suspending LVGL refresh");
-            dash_ui_suspend_for_ota();
-            vTaskDelay(pdMS_TO_TICKS(150));
-            esp_err_t err = wifi_ota_start();
-            if (err != ESP_OK) {
-                ESP_LOGE(TAG, "OTA Wi-Fi failed: %s; reboot to restore dash", esp_err_to_name(err));
-                vTaskDelay(pdMS_TO_TICKS(1000));
+            /* Reject new BLE operations and drain a callback already in flight. */
+            ble_config_pause(true);
+            for(unsigned i=0;i<20 && !ble_config_idle();i++)vTaskDelay(pdMS_TO_TICKS(10));
+            ota_handoff_result_t result=ble_config_idle()?
+                ota_handoff(save_for_ota,blank_for_ota,start_ota_wifi):OTA_HANDOFF_SAVE_FAILED;
+            if(result==OTA_HANDOFF_OK){
+                ESP_LOGW(TAG,"OTA mode active: http://192.168.4.1; auto-exit after inactivity");
+                while(!wifi_ota_should_restart())vTaskDelay(pdMS_TO_TICKS(100));
                 esp_restart();
+            }else if(result==OTA_HANDOFF_WIFI_FAILED){
+                ESP_LOGE(TAG,"OTA Wi-Fi startup failed; rebooting to restore dash");
+                esp_restart();
+            }else{
+                ESP_LOGW(TAG,"OTA blocked (settings or display not ready): %d",(int)result);
+                ble_config_pause(false);dash_ui_ota_abort();
             }
-            ESP_LOGW(TAG, "OTA mode active: http://192.168.4.1; reboot to return to dash");
-            /* Keep display refresh disabled until OTA completes or power cycles. */
-            while (1) vTaskDelay(pdMS_TO_TICKS(1000));
         }
         dash_ui_finish_splash();
         dash_ui_update();
-        page_fonts_save_pending();
-        dash_prefs_save_pending();
-        gauge_config_save();
+        uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
+        if(settings_status()!=SETTINGS_RETRY || now-last_save_attempt>=1000U){
+            last_save_attempt=now;settings_save_pending();
+        }
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 }

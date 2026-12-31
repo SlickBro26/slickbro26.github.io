@@ -16,16 +16,9 @@ sha=$(jq -er '.head_sha | select(test("^[a-f0-9]{40}$"))' <<<"$run_json")
 version=$(gh api "repos/$repo/contents/firmware/version.txt?ref=$sha" --jq '.content' | base64 -d | tr -d '\r\n')
 [[ "$version" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Invalid firmware version." >&2; exit 1; }
 
-# A tag must identify the exact embedded version; test candidates are distinct.
-release_args=()
-if [[ "$tag" == "v$version" ]]; then
-    release_args+=(--latest)
-else
-    prefix="v$version-rc."
-    rc="${tag#"$prefix"}"
-    [[ "$tag" == "$prefix"* && "$rc" =~ ^[1-9][0-9]*$ ]] || { echo "Release tag must match v$version or v$version-rc.N." >&2; exit 1; }
-    release_args+=(--prerelease --latest=false)
-fi
+# Development candidates remain Actions artifacts; publish only finalized versions.
+[[ "$tag" == "v$version" ]] || { echo "Only finalized v$version may be published; RC builds remain Actions artifacts." >&2; exit 1; }
+release_args=(--latest)
 
 # Never overwrite an existing tag or release.
 if gh api "repos/$repo/git/ref/tags/$tag" >/dev/null 2>&1; then

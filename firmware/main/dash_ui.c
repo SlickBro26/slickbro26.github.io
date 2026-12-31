@@ -8,6 +8,7 @@
 #include "ble_config.h"
 #include "wifi_ota.h"
 #include <stdint.h>
+#include <stdatomic.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -18,9 +19,10 @@
 
 #define SCREEN_W 466
 #define SCREEN_H 466
-#define PI_F 3.14159265f
 
 extern const lv_image_dsc_t dash_splash_image;
+/* Provided by the build-time dark-start BSP patch. */
+extern esp_err_t dash_bsp_display_reveal(void);
 static lv_obj_t *screens[4];
 static lv_obj_t *splash_screen;
 static bool splash_visible = false;
@@ -43,17 +45,19 @@ static lv_obj_t *io_button_labels[REMOTE_IO_OUTPUT_COUNT];
 static lv_obj_t *slot_dropdown, *channel_dropdown;
 static lv_obj_t *section_buttons[3], *section_panels[3];
 static lv_obj_t *color_buttons[5], *color_text[5];
-static lv_obj_t *low_toggle, *high_toggle, *threshold_labels[4], *threshold_values[4];
+static lv_obj_t *low_toggle, *high_toggle, *threshold_values[4];
 static lv_obj_t *range_values[2], *unit_button;
 static int edit_slot = 0, edit_section = 0;
 static bool config_refreshing = false;
 static lv_obj_t *slot_titles[2], *slot_units[2], *bar_titles[4];
 static int active_screen;
-static volatile bool ota_requested = false;
+static atomic_bool ota_requested,ota_active;
+static lv_obj_t *pairing_overlay,*pairing_label;
+static uint32_t shown_code;
 static bool output_state_cache[REMOTE_IO_OUTPUT_COUNT];
 static int bar_pct_cache[4] = {-1, -1, -1, -1};
 
-static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN, C_RED;
+static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN;
 
 /* Preserve every original bounding box. Font roles are registered at creation
  * and refitted only when a preset or a label's actual text changes. */
@@ -456,6 +460,7 @@ static void refresh_config_editor(void)
 
 static void slot_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     if (config_refreshing) return;
     edit_slot = (int)lv_dropdown_get_selected(lv_event_get_target(e));
     refresh_config_editor();
@@ -463,6 +468,7 @@ static void slot_changed(lv_event_t *e)
 
 static void channel_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     if (config_refreshing) return;
     gauge_config_t copy; gauge_config_get(edit_slot,&copy);
     gauge_config_t *c=&copy;
@@ -470,7 +476,6 @@ static void channel_changed(lv_event_t *e)
     if (channel >= GAUGE_CHANNEL_COUNT || c->channel == channel) return;
     c->channel = channel;
     c->alternate_unit = 0;
-    dash_prefs_reset_alarms(edit_slot);
     const gauge_channel_t *g = &gauge_channels[channel];
     c->min_value = g->min_value;
     c->max_value = g->max_value;
@@ -478,12 +483,13 @@ static void channel_changed(lv_event_t *e)
     c->danger_low = g->min_value + (g->max_value - g->min_value) * 0.05f;
     c->warn_high = g->min_value + (g->max_value - g->min_value) * 0.8f;
     c->danger_high = g->min_value + (g->max_value - g->min_value) * 0.95f;
-    gauge_config_set(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);
     refresh_config_editor();
 }
 
 static void color_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     int index = (int)(intptr_t)lv_event_get_user_data(e);
     gauge_config_t copy; gauge_config_get(edit_slot,&copy);
     gauge_config_t *c=&copy;
@@ -495,6 +501,7 @@ static void color_changed(lv_event_t *e)
 
 static void toggle_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     int index = (int)(intptr_t)lv_event_get_user_data(e);
     gauge_config_t copy; gauge_config_get(edit_slot,&copy);
     gauge_config_t *c=&copy;
@@ -506,12 +513,14 @@ static void toggle_changed(lv_event_t *e)
 
 static void section_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     edit_section = (int)(intptr_t)lv_event_get_user_data(e);
     refresh_config_editor();
 }
 
 static void threshold_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     int code = (int)(intptr_t)lv_event_get_user_data(e);
     int index = code / 2;
     int direction = (code % 2) ? 1 : -1;
@@ -532,6 +541,7 @@ static void threshold_changed(lv_event_t *e)
 
 static void range_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     int code = (int)(intptr_t)lv_event_get_user_data(e);
     int index = code / 2;
     int direction = (code % 2) ? 1 : -1;
@@ -560,49 +570,61 @@ static lv_obj_t *make_section_panel(lv_obj_t *parent)
 static void ota_button_event(lv_event_t *e)
 {
     (void)e;
-    ota_requested = true;
+    if(!atomic_exchange(&ota_active,true))atomic_store(&ota_requested,true);
 }
+
+void dash_ui_ota_abort(void){atomic_store(&ota_active,false);}
 
 bool dash_ui_take_ota_request(void)
 {
-    if (!ota_requested) return false;
-    ota_requested = false;
-    return true;
+    return atomic_exchange(&ota_requested,false);
 }
 
 /* Called by app_main, not from the LVGL event callback. Suspend the LVGL
    refresh timer before enabling Wi-Fi so SPI DMA allocations cease. */
-void dash_ui_suspend_for_ota(void)
+esp_err_t dash_ui_suspend_for_ota(void)
 {
-    if (bsp_display_lock(1000) != ESP_OK) return;
-    lv_obj_t *blank = lv_obj_create(NULL);
+    esp_err_t err=bsp_display_lock(1000);
+    if(err!=ESP_OK)return err;
+    lv_display_t *display=lv_display_get_default();
+    lv_timer_t *refresh_timer=display?lv_display_get_refr_timer(display):NULL;
+    if(!refresh_timer){bsp_display_unlock();return ESP_ERR_INVALID_STATE;}
+    lv_obj_t *blank=lv_obj_create(NULL);
+    if(!blank){bsp_display_unlock();return ESP_ERR_NO_MEM;}
     lv_obj_remove_style_all(blank);
-    lv_obj_set_size(blank, SCREEN_W, SCREEN_H);
-    lv_obj_set_style_bg_color(blank, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(blank, LV_OPA_COVER, 0);
+    lv_obj_set_size(blank,SCREEN_W,SCREEN_H);
+    lv_obj_set_style_bg_color(blank,lv_color_black(),0);
+    lv_obj_set_style_bg_opa(blank,LV_OPA_COVER,0);
+    if(pairing_overlay)lv_obj_set_hidden(pairing_overlay,true);
+    shown_code=0;
     lv_scr_load(blank);
-    splash_visible = true; /* Flush a black frame before pausing rendering. */
-    lv_display_t *display = lv_display_get_default();
-    if (display != NULL) {
-        lv_timer_t *refresh_timer = lv_display_get_refr_timer(display);
-        if (refresh_timer != NULL) lv_timer_pause(refresh_timer);
+    /* Render while the refresh timer is still active. The BSP brightness
+       SPI polling command drains queued color transfers before Wi-Fi starts. */
+    lv_refr_now(display);
+    err=bsp_display_brightness_set(0);
+    if(err==ESP_OK){
+        lv_timer_pause(refresh_timer);
+    }else{
+        lv_scr_load(screens[active_screen]);lv_obj_delete(blank);
+        applied_brightness=-1; /* Restore normal brightness next update. */
     }
     bsp_display_unlock();
+    return err;
 }
 
 static void unit_changed(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     (void)e;
     gauge_config_t copy; gauge_config_get(edit_slot,&copy);
     gauge_config_t *c=&copy;
-    gauge_config_t before=*c;
     gauge_set_unit(c, !c->alternate_unit);
-    dash_prefs_unit_changed(edit_slot,&before,c);
-    gauge_config_set(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);
     refresh_config_editor();
 }
 
 static void font_dialog_open(lv_event_t *e) {
+    if(atomic_load(&ota_active))return;
     (void)e;
     apply_page_fonts();
     lv_obj_set_hidden(font_overlay,false);
@@ -686,7 +708,7 @@ static void build_screen4(void)
     const char *alarm_names[4] = {"WARN LOW", "DANGER LOW", "WARN HIGH", "DANGER HIGH"};
     for (int i = 0; i < 4; ++i) {
         int y = 40 + i * 36;
-        threshold_labels[i] = make_label(section_panels[1], alarm_names[i], 2, y + 5, 138, 24, 14, C_MUTED);
+        make_label(section_panels[1], alarm_names[i], 2, y + 5, 138, 24, 14, C_MUTED);
         config_button(section_panels[1], "-", 146, y, 40, 32, threshold_changed, i * 2);
         threshold_values[i] = make_label(section_panels[1], "", 191, y + 4, 90, 25, 16, C_TEXT);
         config_button(section_panels[1], "+", 288, y, 40, 32, threshold_changed, i * 2 + 1);
@@ -718,15 +740,18 @@ static void set_active_screen(int page)
     if (page == active_screen) return;
     touch_down=false;tap_pending=false;
     active_screen = page;
+    ble_config_allow_pairing(page==3);
     /* Immediate page replacement avoids large animated SPI redraws and tearing. */
     lv_scr_load(screens[page]);
 }
 
 static void gesture_event(lv_event_t *e)
 {
+    if(atomic_load(&ota_active))return;
     (void)e;
     touch_down=false;tap_pending=false;
-    if(active_screen==3 && font_overlay && !lv_obj_has_flag(font_overlay, LV_OBJ_FLAG_HIDDEN)) return;
+    if(ble_config_pairing_code()) return;
+    if(active_screen==3 && font_overlay && !lv_obj_is_hidden(font_overlay)) return;
     lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
     if (dir == LV_DIR_LEFT) set_active_screen(active_screen + 1);
     else if (dir == LV_DIR_RIGHT) set_active_screen(active_screen - 1);
@@ -735,6 +760,7 @@ static void gesture_event(lv_event_t *e)
 /* Gauge pages contain only readouts. Root captures a complete touch;
  * dragging, a long press, or a page transition cancels any tap sequence. */
 static void gauge_touch_event(lv_event_t *e) {
+    if(atomic_load(&ota_active))return;
     if(active_screen>1 || splash_visible)return;
     lv_event_code_t code=lv_event_get_code(e);
     lv_indev_t *indev=lv_indev_get_act();
@@ -788,11 +814,36 @@ static void apply_unit_layout(unsigned slot,uint8_t placement){
         }
     }
 }
-void dash_ui_finish_splash(void)
+static void refresh_pairing_overlay(void) {
+    uint32_t code=ble_config_pairing_code();
+    if(code==shown_code)return;
+    shown_code=code;
+    if(!code){if(pairing_overlay)lv_obj_set_hidden(pairing_overlay,true);return;}
+    if(!pairing_overlay){
+        pairing_overlay=lv_obj_create(lv_layer_top());
+        lv_obj_set_size(pairing_overlay,338,164);lv_obj_center(pairing_overlay);
+        lv_obj_set_style_bg_color(pairing_overlay,C_BG,0);
+        lv_obj_set_style_bg_opa(pairing_overlay,LV_OPA_COVER,0);
+        lv_obj_set_style_border_color(pairing_overlay,C_CYAN,0);
+        lv_obj_set_style_border_width(pairing_overlay,2,0);
+        lv_obj_set_scrollable(pairing_overlay,false);
+        lv_obj_set_clickable(pairing_overlay,true);
+        pairing_label=lv_label_create(pairing_overlay);
+        lv_obj_set_style_text_color(pairing_label,C_TEXT,0);
+        lv_obj_set_style_text_font(pairing_label,&lv_font_montserrat_20,0);
+        lv_obj_set_style_text_align(pairing_label,LV_TEXT_ALIGN_CENTER,0);
+        lv_obj_center(pairing_label);
+    }
+    char text[80];
+    snprintf(text,sizeof(text),"Bluetooth pairing\n%06lu\nEnter on your phone",(unsigned long)code);
+    lv_label_set_text(pairing_label,text);lv_obj_center(pairing_label);
+    lv_obj_set_hidden(pairing_overlay,false);
+}
+bool dash_ui_finish_splash(void)
 {
-    if (!splash_visible) return;
+    if (!splash_visible) return true;
     /* This function is called by app_main; synchronize with the BSP LVGL task. */
-    if (bsp_display_lock(1000) != ESP_OK) return;
+    if (bsp_display_lock(1000) != ESP_OK) return false;
     if (splash_visible) {
         lv_scr_load(screens[0]);
         splash_visible = false;
@@ -802,9 +853,10 @@ void dash_ui_finish_splash(void)
         }
     }
     bsp_display_unlock();
+    return true;
 }
 
-void dash_ui_create(void)
+esp_err_t dash_ui_create(void)
 {
     C_BG = lv_color_hex(0x080D13);
     C_PANEL = lv_color_hex(0x26313D);
@@ -813,10 +865,14 @@ void dash_ui_create(void)
     C_CYAN = lv_color_hex(0x25C9E8);
     C_ORANGE = lv_color_hex(0xFF9B42);
     C_GREEN = lv_color_hex(0x43D18B);
-    C_RED = lv_color_hex(0xF05252);
 
     /* All LVGL calls must be protected from the BSP LVGL task. */
-    if (bsp_display_lock(1000) != ESP_OK) return;
+    esp_err_t err = ESP_ERR_TIMEOUT;
+    for (unsigned attempt = 0; attempt < 3; ++attempt) {
+        err = bsp_display_lock(1000);
+        if (err == ESP_OK) break;
+    }
+    if (err != ESP_OK) return err;
 
     /* Full 466x466 image stored in firmware flash. */
     splash_screen = lv_obj_create(NULL);
@@ -838,10 +894,17 @@ void dash_ui_create(void)
     building_page=3; build_screen4();
     enable_gauge_touch(screens[0]);enable_gauge_touch(screens[1]);
     apply_page_fonts();
-    apply_brightness();
     active_screen = 0;
 
+    /* The panel is still OFF. Render the complete splash before sending the
+       brightness/display-on commands; the SPI polling commands drain the
+       queued color transfers before revealing the panel. */
+    lv_obj_invalidate(splash_screen);
+    lv_refr_now(lv_display_get_default());
+    apply_brightness();
+    err = dash_bsp_display_reveal();
     bsp_display_unlock();
+    return err;
 }
 
 void dash_ui_update(void)
@@ -856,6 +919,7 @@ void dash_ui_update(void)
 
     apply_page_fonts();
     apply_brightness();
+    refresh_pairing_overlay();
     dash_engine_update(&engine_runtime,d->rpm,now);
     if (ble_config_take_update()) refresh_config_editor();
     if(status_cache != (int)d->ecu_connected) {
@@ -868,8 +932,7 @@ void dash_ui_update(void)
 
     char buf[64];
     for(int slot=0;slot<GAUGE_SLOTS;slot++) {
-        gauge_config_t cfg;gauge_config_get(slot,&cfg);
-        slot_prefs_t prefs;dash_prefs_slot(slot,cfg.channel,&prefs);
+        gauge_config_t cfg;slot_prefs_t prefs;dash_slot_snapshot(slot,&cfg,&prefs);
         float raw=gauge_convert(&cfg,gauge_channel_read(cfg.channel,d));
         uint8_t color_idx;
         float value=dash_filter_and_alarm(&runtime[slot],&cfg,&prefs,d,&engine_runtime,raw,now,&color_idx);

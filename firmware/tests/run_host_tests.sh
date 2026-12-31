@@ -12,4 +12,10 @@ cc "${cflags[@]}" -I tests/stubs main/ecu_data.c main/gauge_config.c tests/test_
 "$tmp/test_units"
 cc "${cflags[@]}" -I tests/prefs_stubs -I tests/stubs main/dash_preferences.c main/gauge_config.c main/ecu_data.c tests/test_preferences.c -lm -o "$tmp/test_preferences"
 "$tmp/test_preferences"
+cc "${cflags[@]}" -I tests/rc2_stubs -I tests/stubs main/ecu_data.c main/custom_sensors.c main/gauge_config.c main/dash_preferences.c main/page_fonts.c main/ota_credentials.c main/settings_sync.c main/ota_policy.c main/ble_session.c tests/test_rc2.c -lm -o "$tmp/test_rc2"
+"$tmp/test_rc2"
+cc "${cflags[@]}" -I tests/stubs main/dash_preferences.c main/gauge_config.c main/ecu_data.c tests/test_padding.c -lm -o "$tmp/test_padding"
+"$tmp/test_padding"
 node tests/test_web.js
+python3 tests/test_rc2_contract.py
+python3 tests/test_blank_boot.py

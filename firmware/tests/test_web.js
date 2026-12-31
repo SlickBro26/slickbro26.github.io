@@ -12,7 +12,7 @@ const html=fs.readFileSync('web/index.html','utf8');
 for(const m of html.matchAll(/<(input|select|button|div|span|section|main|small|nav)[^>]*id="([^"]+)"[^>]*>/g)){
  const e=get(m[2]),type=m[0].match(/type="([^"]+)"/),value=m[0].match(/value="([^"]+)"/);if(type)e.type=type[1];if(value)e.value=value[1];
 }
-const sandbox={document:{getElementById:get,createElement:()=>new Element(),createTextNode:s=>s,querySelectorAll:()=>[]},Option:class{constructor(s,v){this.text=s;this.value=String(v)}},console,Uint8Array,DataView,Number,Math};
+const sandbox={document:{getElementById:get,createElement:()=>new Element(),createTextNode:s=>s,querySelectorAll:()=>[]},Option:class{constructor(s,v){this.text=s;this.value=String(v)}},console,Uint8Array,DataView,Number,Math,setTimeout:(fn)=>{fn()}};
 vm.createContext(sandbox);const run=js=>vm.runInContext(js,sandbox);
 run(html.split('<script>')[1].split('</script>')[0]);
 const set=(id,v)=>get(id).value=v;
@@ -57,6 +57,21 @@ const set=(id,v)=>get(id).value=v;
  await run('saveCustom()');assert.deepEqual(Array.from(records.get('c3').slice(0,8)),[1,3,7,2,2,0,255,5]);assert.equal(v(records.get('c3')).getFloat32(8,true),.25);
  set('customOffset',7);const n=writes.length;await assert.rejects(run('saveCustom()'),/Invalid byte/);assert.equal(writes.length,n);
  set('injEvents',2);await run('saveEngine()');assert.equal(v(records.get('engine')).getFloat32(0,true),2);
+ // New RC2 services: a single grouped edit, no sequential base/alarm writes.
+ let groups=0, credential=Uint8Array.from('first-password-123',c=>c.charCodeAt(0)),statuses=[1,2,0];
+ sandbox.mocks.bundle={async writeValueWithResponse(x){assert.equal(x.length,106);groups++;
+   const i=x[1];assert.equal(x[36],i);assert.equal(x[58],i*2);assert.equal(x[83],i*2+1);
+   write('g'+i,x.slice(0,34));write('p0:'+i,x.slice(34,56));write('p1:'+(i*2),x.slice(56,81));write('p1:'+(i*2+1),x.slice(81,106));
+ }};
+ sandbox.mocks.password={async readValue(){return v(credential)},async writeValueWithResponse(x){credential=x.slice()}};
+ sandbox.mocks.save={async readValue(){return v(Uint8Array.of(statuses.shift()??2))}};
+ run('selectedSlot=0');await run('loadGauge()');set('gaugeName','RC2 bundle');await run('saveGauge()');assert.equal(groups,1);
+ assert.equal(await run('waitForSaved()'),'Saved to flash.');
+ await assert.rejects(run('waitForSaved()'),/flash save not confirmed/);
+ await run('loadSecurity()');assert.equal(get('otaPassword').value,'first-password-123');assert.equal(get('otaPassword').type,'password');
+ set('otaPassword','short');await assert.rejects(run('saveSecurity()'),/12–63/);
+ set('otaPassword','new-password-123');await run('saveSecurity()');assert.equal(String.fromCharCode(...credential),'new-password-123');
+ run('disconnected()');assert.equal(get('otaPassword').value,'');
  run('disconnected()');assert.equal(get('save').disabled,true);
  console.log('Browser-script mock-GATT tests passed: gauge drafts, conditional alarms, RGB, brightness, fonts, names, CAN mapping and injector duty.');
 })().catch(e=>{console.error(e);process.exitCode=1});

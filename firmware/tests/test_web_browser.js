@@ -30,7 +30,7 @@ const path=require('node:path');
        if(n==='15')save('engine',b);if(n==='16')save('fonts',b);
        if(n==='17'){if(b.length===2){kind=b[0];index=b[1]}else{if(b[1]!==kind||b[2]!==index)throw Error('Wrong preference selection');save('p'+kind+':'+index,b)}}}});
     let disconnect;
-    const service={async getCharacteristic(id){return mk(id.slice(6,8))}};
+    const service={async getCharacteristic(id){const n=id.slice(6,8);if(['18','19','1a'].includes(n))throw new DOMException('Not found','NotFoundError');return mk(n)}};
     const device={addEventListener(n,f){disconnect=f},gatt:{async connect(){return {async getPrimaryService(){return service}}},disconnect(){disconnect?.()}}};
     Object.defineProperty(navigator,'bluetooth',{value:{async requestDevice(){return device}},configurable:true});
     window.mockWrites=writes;

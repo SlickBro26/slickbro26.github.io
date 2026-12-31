@@ -37,3 +37,14 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 CONFIG_TWAI_SUPPRESS_DEPRECATE_WARN=y
+
+# Authenticated LE Secure Connections only. No legacy passkey or debug keys.
+CONFIG_BT_NIMBLE_SECURITY_ENABLE=y
+CONFIG_BT_NIMBLE_SM_SC=y
+# CONFIG_BT_NIMBLE_SM_LEGACY is not set
+# CONFIG_BT_NIMBLE_SM_SC_DEBUG_KEYS is not set
+# Remember up to three authenticated phones across power cycles and OTA.
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
+CONFIG_BT_NIMBLE_MAX_BONDS=3
+# Run the app's page-4 / authenticated-SC policy before replacing a stale bond.
+# CONFIG_BT_NIMBLE_HANDLE_REPEAT_PAIRING_DELETION is not set

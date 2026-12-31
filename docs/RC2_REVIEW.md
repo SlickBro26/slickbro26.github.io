@@ -1,0 +1,29 @@
+# V6.3 RC2 stabilization review — 2026-12-29
+
+Source baseline: develop/v6.3 f02bb06d6958998dd6bb149ed7f061072c18a0cc. Owner reports all 23 RC1 checks passing, successful migration from v6.2, and no boot white flash. Exact RC1 binary attribution remains unverified. This review does not trigger an ESP-IDF compile, GitHub release, or main merge.
+
+## Implemented
+
+- One settings writer in app_main, no separate BLE flash task. Snapshot custom CAN mappings and injector events together under the decoder lock. Retry open/set/commit failures with newest data; throttle recurring failures to about one second. Expose saved/pending/retrying status to the browser. OTA preflight rejects unsaved settings and new local/BLE edits.
+- Temporary NVS recovery journals cfg_tx_v1 (gauge/preferences) and can_tx_v1 (CAN/injector). Commit journal before legacy mirrors, replay a valid pending snapshot on boot, remove only after both mirrors commit. Existing keys and layouts are retained, no erase-NVS shortcut. Journal is used for paired edits; single gauge/pref edits retain old storage path. A previous firmware ignores new journals; do not downgrade during an incomplete save.
+- LE Secure Connections authenticated/encrypted GATT read/write, no legacy pairing; one session, selectors reset, callbacks check connection identity and link security. Temporary six-digit passcode is displayed on page 4 only, no permanent bond intended. Existing record UUIDs and binary layouts remain. New grouped 106-byte edit validates all records before applying, shared render snapshot sees coherent base/preferences. Existing web client uses secure services when available; legacy fallback reports potential partial save.
+- Unique 24-character random OTA password generated on first use, 12–63 non-space printable ASCII configurable under Display > Security through authenticated BLE. Flash retries; no secret in source or logs. Legacy firmware retains its historical behavior. WPA2 AP uses RAM Wi-Fi storage, one client, on demand only.
+- OTA preflight returns failure if settings or display lock/refresh timer/brightness command not ready. Render blank first, synchronously send brightness zero to drain LCD SPI queue, then pause refresh. Do not start Wi-Fi on failed preflight; reboot if Wi-Fi init fails after blanking. On failed upload abort invalid image, 15 s idle receive timeout and 180 s total upload deadline, 10 min idle OTA exit, POST cancel with custom header (no CORS), main-task reboot without allocating a restart task. Confirm pending image only after successful splash transition; reject it on UI startup failure.
+- Semantic gauge/preferences comparisons preserve EMA and raw-alarm timing when only C padding or unused name bytes differ; no gauge layout/units/CAN decode/partition/splash artwork changes. Removed separate BLE save and OTA restart task allocations rather than changing tested display buffer sizes.
+- Tracked component lock from successful V6.3 Actions run 52440360928, commit cd3ad449a8b3b16c5c8b663128e1a8973cfaded0. Artifact ZIP SHA-256 verified against GitHub metadata: 9e07a22a67eabf57e51542aa314e16be783b9f27578019b7172f68177597306e. IDF 6.1.0, Waveshare BSP 3.0.2, LVGL 9.6.1, adapter 0.8.0~1 and all resolved transitive versions preserved. CI fails if lockfile is changed; no unapproved version updates.
+- Build stays manual only; optional candidate label rc.N in artifact metadata. Release workflow rejects RC tags (stable tags only). Main is untouched; test RC2 using the matching branch web page served over HTTPS, not the old main page if new controls are needed.
+
+## Validation actually performed
+
+- Existing decoder, unit conversion, fonts, preferences/migration/alarms and Node mock GATT tests passed; C compiled with C11 -Wall -Wextra -Werror. Added RC2 browser mock tests for complete bundled write, password validity, saving status, retry timeout and clearing password on disconnect.
+- test_rc2.c passes injected NVS open/set/commit failures, in-flight/latest setting changes, paired journal recovery, session guard and selector reset, OTA preflight order and deadline/timer wrap; also passed UBSan. Stubbed NVS is not an actual flash power-cut test.
+- test_padding.c failed (assertion) when linked against pre-RC2 dash_preferences.c, then passed unchanged with the fix. Mutation checks that remove dirty retry, journal write, authenticated-session requirement, or idle timeout each fail new regressions.
+- test_rc2_contract.py passed checks for GATT guards, OTA source call order, manual workflow, component lockfile and mirrored frontend. These are static guards, not runtime verification of drivers.
+- Shell script syntax, workflow YAML parse, Git diff whitespace and equality of the two web pages checked.
+- The existing blank-boot CMake fixture could not start because the current executor has no CMake executable. The fixture and boot patch are unchanged; the next explicitly approved CI build must run it. Optional mobile DOM test cannot launch Chromium in this executor (Playwright present, browser binary absent). Its JavaScript syntax passed; full phone/browser pairing and 106-byte ATT write still need a real device.
+- No ESP-IDF target build requested or run: project-specific target compiler warnings, binary size, link/API compatibility and heap/DMA behavior are **not yet verified**. No claim of signed images, encrypted NVS, formal security audit, or hardware flash-wear validation.
+
+See TESTING.md for the RC2 bench acceptance and KNOWN_ISSUES.md for remaining verification. Do not move to V7 until acceptance is complete.
+
+
+**Publication follow-up (2026-12-29):** After the owner-approved RC2 firmware build, the owner separately approved replacing the live configuration webpage with the matching RC2 frontend. The legacy page is no longer published; old copies remain in Git history. No RC2 firmware merge or release accompanies this website-only publication.

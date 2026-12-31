@@ -2,6 +2,13 @@ name: ESP32-S3 firmware
 # Build only on explicit request; ordinary pushes and pull requests do not compile firmware.
 on:
   workflow_dispatch:
+    inputs:
+      candidate:
+        description: Optional development label (e.g. rc.2); not a release or tag
+        required: false
+        type: string
+        default: ''
+run-name: ESP32-S3 firmware · ${{ inputs.candidate || 'manual' }}
 
 permissions:
   contents: read
@@ -22,8 +29,12 @@ jobs:
           target: esp32s3
           path: firmware
           command: idf.py --version && idf.py build && python -m esptool --chip esp32s3 image-info build/megasquirt_amoled_dash.bin
+      - name: Verify locked component resolution
+        run: git diff --exit-code -- firmware/dependencies.lock
       - name: Package and validate OTA application binary
         id: package
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
         run: |
           set -euo pipefail
           version="$(tr -d '\r\n' < firmware/version.txt)"
@@ -49,7 +60,9 @@ jobs:
             sha256sum "$name" > SHA256SUMS.txt
           )
           printf 'Firmware version: %s\nSDK: ESP-IDF v6.1\nTarget: esp32s3\nCommit: %s\nBinary size: %s bytes\nOTA slot capacity: 6291456 bytes\n' "$version" "$GITHUB_SHA" "$size" > dist/build-info.txt
-          cp firmware/dependencies.lock dist/ 2>/dev/null || true
+          [[ -z "$CANDIDATE" || "$CANDIDATE" =~ ^rc\.[1-9][0-9]*$ ]]
+          printf 'Candidate: %s\n' "${CANDIDATE:-none}" >> dist/build-info.txt
+          cp firmware/dependencies.lock dist/
           echo "version=$version" >> "$GITHUB_OUTPUT"
           cat dist/build-info.txt dist/SHA256SUMS.txt
       - name: Upload OTA firmware

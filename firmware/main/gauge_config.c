@@ -6,7 +6,6 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/portmacro.h"
 
-const uint32_t gauge_palette[8] = {0x25C9E8,0xFF9B42,0x43D18B,0xF05252,0xF2F6FA,0x4285F4,0xF5D45D,0x8795A4};
 /* Stable channel IDs; append new entries only (stored in NVS and BLE). */
 const gauge_channel_t gauge_channels[GAUGE_CHANNEL_COUNT] = {
     [0] = {"RPM","RPM",0.0f,7000.0f,100.0f},
@@ -171,21 +170,43 @@ void gauge_config_set(unsigned slot,const gauge_config_t *in)
     if(slot>=GAUGE_SLOTS || !in)return;
     portENTER_CRITICAL(&config_mux);gauge_settings[slot]=*in;config_dirty=true;portEXIT_CRITICAL(&config_mux);
 }
-void gauge_config_save(void)
-{
-    gauge_config_t snapshot[GAUGE_SLOTS];
+bool gauge_config_take_snapshot(gauge_config_t *snapshot) {
     portENTER_CRITICAL(&config_mux);
     bool pending=config_dirty;
-    if(pending){memcpy(snapshot,gauge_settings,sizeof(snapshot));config_dirty=false;}
+    memcpy(snapshot,gauge_settings,sizeof(gauge_settings));config_dirty=false;
     portEXIT_CRITICAL(&config_mux);
-    if(!pending)return;
+    return pending;
+}
+void gauge_config_retry(void) {
+    portENTER_CRITICAL(&config_mux);config_dirty=true;portEXIT_CRITICAL(&config_mux);
+}
+bool gauge_config_store_snapshot(const gauge_config_t *snapshot) {
     nvs_handle_t handle;
     bool ok=false;
-    if(nvs_open("dash_gauges", NVS_READWRITE, &handle)==ESP_OK) {
-        ok=nvs_set_blob(handle,"slots_v3",snapshot,sizeof(snapshot))==ESP_OK && nvs_commit(handle)==ESP_OK;
+    if(nvs_open("dash_gauges",NVS_READWRITE,&handle)==ESP_OK) {
+        ok=nvs_set_blob(handle,"slots_v3",snapshot,sizeof(gauge_settings))==ESP_OK && nvs_commit(handle)==ESP_OK;
         nvs_close(handle);
     }
-    if(!ok){portENTER_CRITICAL(&config_mux);config_dirty=true;portEXIT_CRITICAL(&config_mux);}
+    return ok;
+}
+bool gauge_config_save(void) {
+    gauge_config_t snapshot[GAUGE_SLOTS];
+    if(!gauge_config_take_snapshot(snapshot))return true;
+    bool ok=gauge_config_store_snapshot(snapshot);
+    if(!ok)gauge_config_retry();
+    return ok;
+}
+bool gauge_config_snapshot_valid(const gauge_config_t *slots) {
+    for(unsigned i=0;i<GAUGE_SLOTS;i++){
+        const gauge_config_t *c=&slots[i];
+        if(c->channel>=GAUGE_CHANNEL_COUNT || c->normal_color>=16 || c->warn_low_color>=16 ||
+           c->danger_low_color>=16 || c->warn_high_color>=16 || c->danger_high_color>=16 ||
+           !isfinite(c->min_value) || !isfinite(c->max_value) || c->max_value<=c->min_value ||
+           !isfinite(c->warn_low) || !isfinite(c->danger_low) || !isfinite(c->warn_high) ||
+           !isfinite(c->danger_high) || c->alternate_unit>1 ||
+           (c->alternate_unit && !gauge_has_alternate(c->channel)))return false;
+    }
+    return true;
 }
 
 typedef struct {
@@ -298,14 +319,6 @@ float gauge_channel_read(uint8_t channel,const ecu_data_t *d)
     if(f->group==1 && f->offset==5 && v<=0) return NAN;
     if(f->group==3 && f->offset==6 && v<=0) return NAN;
     return v;
-}
-
-uint8_t gauge_alarm_color(const gauge_config_t *c,float value)
-{
-    if(!isfinite(value)) return 7;
-    if ((c->low_enabled && value<=c->danger_low) || (c->high_enabled && value>=c->danger_high)) return c->low_enabled && value<=c->danger_low ? c->danger_low_color : c->danger_high_color;
-    if ((c->low_enabled && value<=c->warn_low) || (c->high_enabled && value>=c->warn_high)) return c->low_enabled && value<=c->warn_low ? c->warn_low_color : c->warn_high_color;
-    return c->normal_color;
 }
 
 /* Native channel units remain unchanged in the CAN decoder. */

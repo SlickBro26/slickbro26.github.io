@@ -1,0 +1,100 @@
+# Testing and release acceptance
+
+## Non-negotiable regression policy
+
+For every bug fix: capture the failure, add a test that would fail on the original version, fix it, demonstrate the test passes and keep it in the default host suite or relevant automated integration suite. For hardware-only issues add a repeatable hardware test with pass/fail criteria and automate the separable logic where feasible. Record original failure, reproduction conditions, new test name and actual result. Tests that have not run are pending, not passed.
+
+## Host suite
+
+Run from firmware: bash tests/run_host_tests.sh (C11 compiler, Node.js, Python 3 and CMake required). This is a local host test, not ESP32 target compilation. It includes:
+- test_decode.c — legacy/realtime fields, custom mappings, signedness/byte order, stale data, invalid frames, wrap and injection events.
+- test_units.c — slot unit conversion and limits.
+- test_preferences.c — NVS migration, aliases, RGB, smoothing, precision, brightness, conditions, delay, grace, hysteresis, missing data and timer wrap.
+- test_page_fonts.c — packet validation, defaults, independent sizes, persistence and retries after NVS open/set/commit failure.
+- test_web.js — mocked DOM/GATT script, packets, palette, drafts, fonts, mapping, grouped RC2 writes, flash acknowledgement / timeout and password validation.
+- test_rc2.c — NVS open/set/commit failure injection, latest edit wins, coherent custom sensor snapshot, interrupted paired-record save journal replay, credential generation/recovery/validation, grouped gauge validation, padding, BLE session isolation, RC3 pairing and bond-replacement authorization policy, OTA deadlines and failure-order checks.
+- test_padding.c — exact regression for padding and unused string bytes falsely resetting EMA and alarm timers; fails against original source and passes on RC2.
+- test_rc2_contract.py — source-level integration guards for security flags, RC3 bond persistence and stale-peer replacement, OTA order, reboot handling, workflow/lockfile and mirrored web files.
+- test_blank_boot.py — runs actual CMake patch on a synthetic BSP input; verifies dark commands and rejection of missing or duplicate anchors. It cannot prove panel output.
+- test_web_browser.js — separate Playwright/Chromium mobile DOM + fake GATT test; run from firmware with Node + Playwright and installed Chromium (optional CHROMIUM_PATH). Not in default suite; real Bluetooth remains hardware-only.
+
+V6.3 review: page-font retry test failed on unchanged original code and passed after fix; existing five host groups passed with the obsolete functions removed, and CMake patch fixture passed. Browser DOM/real Bluetooth and target compile are not claimed by this review.
+
+## Hardware checklist — compare V6.2 with V6.3 RC
+
+Park vehicle, maintain safe power, back up gauge configuration and ECU tune. Use the [V6.2 release](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2) and approved V6.3 RC binary; record tag, checksum, commit, SDK, ECU settings, observed failures and serial logs. Never flash while driving.
+
+| Test | Pass criterion |
+| --- | --- |
+| V6.2 baseline | Boot normally, verify all six gauges against known ECU values; record existing bugs before updating. |
+| Cold boot (repeat at least 10 times) | No white flash or frozen splash; splash fills circle and transitions to page 1. |
+| OTA reboot and night mode | Splash appears at stored brightness without full-brightness flash, UI resumes; rollback/recovery remains usable. |
+| Swipe all four pages repeatedly | Instant transitions; no tearing, stuck screen or unexpected brightness change. |
+| Page 3 swipe over AUX | Starting, crossing and releasing a swipe on buttons never changes simulated output; intentional taps toggle only one. |
+| Double-tap pages 1 and 2 | Toggles day/night once; single tap, swipe and long press do not toggle; selected profile persists. |
+| Font overlay on page 4 | Open/close, change every page size, verify text fits; swipes do not change pages while dialog is visible. Reboot and verify. |
+| BLE config | Connect/reload/save across three tabs; gauge/alias names, unit placement, decimal zeros, RGB presets and font changes persist after reboot; old settings survive upgrade. |
+| CAN | Compare representative channels with TunerStudio, including RPM, MAP, boost, AFR, temp and duty; disconnect/reconnect CAN; stale values show -- and recover. |
+| Alarms | Simulated/bench sensor input crosses thresholds while smoothing is high; raw warning/danger, gating, delay, hysteresis and startup grace behave as configured. Do not deliberately provoke unsafe engine conditions. |
+| OTA | With gauge parked and stable power, enable OTA, ensure display/refresh suspends, upload valid app binary; cancel/reboot path works. Check logs for DMA/lock issues. |
+| Stability | Extended normal operation and repeated boot, monitor error logs, display locks and missed CAN frames. |
+
+## Owner-reported RC1 hardware validation — 2026-12-29
+
+The owner reports testing firmware identified as v6.3-rc.1 on the Waveshare dash in comparison with v6.2. **23/23 checklist items passed**, with no failures reported. All settings were retained during the update from v6.2; the cold-boot white flash fix worked perfectly.
+
+| Category | Passed checks |
+| --- | --- |
+| Startup and display (6/6) | Cold boot without white flash; repeated power cycles without freezing; correct splash image; instant page switching without tearing; matching arc fill directions; day/night brightness double-tap. |
+| Gauge functionality (8/8) | Correct CAN values compared with TunerStudio; custom CAN broadcast channels; per-gauge unit conversion; gauge smoothing; decimal precision and trailing zeros; custom names and unit positioning; warning, danger and conditional alarms; font sizing. |
+| Bluetooth configuration (4/4) | Connect and reconnect from phone; read and modify configuration; custom RGB color presets; settings retained after power cycle. |
+| OTA and reliability (5/5) | Enter OTA mode from configuration page; upload firmware successfully; normal reboot after updating; recover after interrupted CAN communication; no freezes during extended operation. |
+
+**Provenance:** the published v6.2 baseline is [v6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2), commit a51cce437cbc4f0a0435616f109e638f62dbdb04. The owner identified the tested candidate as v6.3-rc.1. At recording time GitHub has no release/tag with that name; the accessible successful V6.3 development workflow [52440360928](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52440360928) built commit cd3ad449a8b3b16c5c8b663128e1a8973cfaded0, which predates the closeout commit 4b9602ed3759bce5cdf971ceb4101475b8ef6c61. The exact flashed RC1 build commit and binary SHA-256 have not been supplied or independently matched; do not attribute these results to a particular source commit or publish an untested artifact on this basis.
+
+This is an owner-reported physical result, not an automated test run. Specific repetition counts, serial logs, independent AUX swipe cancellation, OTA cancellation/rollback, injected NVS failures and detailed alarm edge cases were not separately reported. Keep the more detailed checklist above for RC2 and subsequent candidate verification. Remaining code-review issues are open until fixed and verified.
+
+## Release gates
+1. Review diff, tests, docs and compatibility. No full target build until owner approval.
+2. Manually run ESP32-S3 firmware workflow for exact development commit. Check host suite, SDK build/link, warnings, image and size.
+3. Label development builds rc.N in the manually dispatched Actions workflow; retain artifact and checksum. Do not publish RC GitHub releases. Record exact run, commit and binary checksum.
+4. Owner performs physical tests and reports results; fix regressions with new tests; rebuild only after approval.
+5. Merge accepted changes into main only with permission. Publish final stable tag from the exact tested build; release notes distinguish software and hardware checks. If merge alters code, retest relevant behavior. Do not overwrite a tag or a previous binary.
+
+
+## RC2 additional bench acceptance (historical candidate)
+
+Use the new candidate artifact, not an earlier binary. Repeat all 23 owner checklist checks, including upgrade settings retention and cold boot. Record actual build SHA and checksum.
+
+| Test | Pass criterion |
+| --- | --- |
+| New BLE pairing | On pages 1–3 an unpaired connection cannot access settings and no passcode interrupts the gauge. Open page 4, connect Chrome, enter displayed code in Android prompt. Incorrect code / unauthenticated GATT read/write rejected. Correct code works; reconnect prompts again, including after phone Bluetooth toggle. |
+| Grouped edit and second client | Set a channel, name, smoothing, thresholds and both conditions together; read them back and power-cycle after Saved to flash. Second phone cannot change selectors or write during first session; disconnect does not leave stale selector. |
+| Password provisioning | Under Display > Security, reveal the unique password, verify the old shared default does not connect, change to a valid password and wait for Saved to flash. Reboot, read it back, join OTA using that password. Repeat after another OTA. Keep password private. |
+| OTA handoff | On page 4 tap ENABLE OTA. Display goes dark without white flash, DMA errors or lock error; Wi-Fi comes up only after blanking. Simulate failed lock or save on a bench/debug build; Wi-Fi must stay off and UI remains usable. |
+| OTA interruption | Parked with stable power; begin upload, disconnect PC Wi-Fi, then reconnect. After 15 seconds without progress the upload aborts and can be retried. Invalid/oversize application must not install. |
+| OTA normal/cancel/idle | Successful upload selects valid app and reboots; POST cancel restarts without flashing; inactivity for 10 minutes exits OTA. Power off only after save/update has finished. Validate rollback on a dedicated bench with a deliberately failed candidate, not on a running vehicle. |
+| Dependency and warnings | Approved target build must pass exact lockfile check, all host tests including CMake fixture and produce no new project-source warnings. Inspect current compiler output; no claim about warnings before target build. |
+
+Host tests cannot exercise physical LCD DMA/lock behavior, pairing, flash wear, actual NVS power-loss behavior, Wi-Fi radio or bootloader rollback. Optional mobile DOM test also needs Chromium; run it when its executable is installed. Recovery-journal replay is verified using stubbed storage interruptions, not physical power cuts. Settings changed before a journal commits are not guaranteed durable; never downgrade mid-save.
+
+
+## RC3 focused Bluetooth acceptance (pending)
+
+2026-12-30: Owner reports RC2 hardware testing complete; only concern is Bluetooth. About four out of five connection attempts do not produce the Android passkey prompt, preventing connection. When the prompt appears, pairing works. RC2 disabled bonding, so reconnects always require fresh authentication. The repeated prompt is a plausible contributor, not proof of the Android-side root cause.
+
+Regression: the updated test_rc2_contract.py fails against unchanged RC2 at the native bonding assertion and passes with RC3 changes. test_rc2.c verifies fresh/replacement authorization, rejects wrong connection, no config page, paused OTA, unauthenticated/non-SC/non-bonding or reduced key size, and retains existing encrypted/authenticated GATT authorization on reconnect. The C host groups, mock-GATT browser and source contract checks passed locally. The independent splash CMake fixture was not rerun because CMake is unavailable in the local environment; the approved Actions build runs the full suite. These are policy/source tests, not real Bluetooth traffic. Real Android pairing dialog behavior and NVS bond persistence require hardware.
+
+Use the existing canonical RC2 web page and approved RC3 app binary; record build commit and checksum. Test parked, using stable power. No browser packet changes.
+
+| Test | Pass criterion |
+| --- | --- |
+| First pairing after OTA | Existing gauge settings retained. Forget MicroSquirt Dash in Android Bluetooth settings if previous pairing state is stale. Open page 4, connect via Chrome, enter displayed passkey once; read and save a benign setting. |
+| Repeated reconnect | Disconnect/reconnect 15 times, including closing/reopening the Chrome tab; each connection succeeds without another passkey prompt. Browser device selection is fine. |
+| Trusted phone and power | Restart Android Bluetooth, restart phone, and cold-boot dash at least five times. Reconnect from pages 1 and 2; no passkey or setup-page requirement, settings readable. |
+| Unknown phone | From pages 1–3, attempt connection using a second unpaired phone; no passkey displayed and no configuration access. On page 4, wrong passkey must not authorize access; correct passkey allows configuration. Original phone can reconnect without a passkey after disconnecting second phone. |
+| Stale pairing | Forget the dash on a previously bonded phone, then try page 1 (no authorization/new overlay), then page 4 (fresh passkey). Check original settings and other phone's bond are retained. If Android holds a stale key, clear it once using Android settings. |
+| Full store | If four phones are available, enroll them one at a time. Verify bounded store behavior, no unauthenticated access, existing settings intact; an evicted peer must pair on page 4 again. |
+| Settings and OTA | Save a benign setting, verify Saved to flash, enter OTA using existing password, reinstall RC3 (or next approved candidate with unchanged security configuration). Reconnect after reboot without PIN and confirm settings. Check serial log for NVS, BLE and display allocation errors; no PINs/keys in logs. |
+
+Repeat affected RC2 regression tests (single controller, grouped save, OTA, cold boot and gauge-page navigation). No final V6.3 release until approved target build and hardware checks pass.

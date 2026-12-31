@@ -12,7 +12,7 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 
 | | Version | Status |
 | --- | --- | --- |
-| Main branch | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
+| Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
 | [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.4) | **V6.4** | Gauge layout redesign planned; no layout decisions or firmware build yet |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
@@ -149,7 +149,7 @@ The dash is intended for surface-level monitoring and expansion, not full tune e
 
 ## Building and contributing
 
-This repository separates the public, accepted firmware on `main` from work in progress on version-specific development branches. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
+This repository separates stable release tags from work in progress on version-specific development branches. The V6.3 tag identifies the accepted RC3 source and exact binary. Updating `main` to the accepted source requires separate owner approval; until then it retains its previous firmware baseline and already-approved V6.3-compatible live configuration webpage. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
 
 **Firmware compilation is manual-only.** Commit and push changes freely while developing a revision; the GitHub Actions workflow runs only when explicitly requested. When ready for testing:
 

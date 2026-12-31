@@ -12,9 +12,9 @@ Run from firmware: bash tests/run_host_tests.sh (C11 compiler, Node.js, Python 3
 - test_preferences.c — NVS migration, aliases, RGB, smoothing, precision, brightness, conditions, delay, grace, hysteresis, missing data and timer wrap.
 - test_page_fonts.c — packet validation, defaults, independent sizes, persistence and retries after NVS open/set/commit failure.
 - test_web.js — mocked DOM/GATT script, packets, palette, drafts, fonts, mapping, grouped RC2 writes, flash acknowledgement / timeout and password validation.
-- test_rc2.c — NVS open/set/commit failure injection, latest edit wins, coherent custom sensor snapshot, interrupted paired-record save journal replay, credential generation/recovery/validation, grouped gauge validation, padding, BLE session isolation, OTA deadlines and failure-order checks.
+- test_rc2.c — NVS open/set/commit failure injection, latest edit wins, coherent custom sensor snapshot, interrupted paired-record save journal replay, credential generation/recovery/validation, grouped gauge validation, padding, BLE session isolation, RC3 pairing and bond-replacement authorization policy, OTA deadlines and failure-order checks.
 - test_padding.c — exact regression for padding and unused string bytes falsely resetting EMA and alarm timers; fails against original source and passes on RC2.
-- test_rc2_contract.py — source-level integration guards for security flags, OTA order, reboot handling, workflow/lockfile and mirrored web files.
+- test_rc2_contract.py — source-level integration guards for security flags, RC3 bond persistence and stale-peer replacement, OTA order, reboot handling, workflow/lockfile and mirrored web files.
 - test_blank_boot.py — runs actual CMake patch on a synthetic BSP input; verifies dark commands and rejection of missing or duplicate anchors. It cannot prove panel output.
 - test_web_browser.js — separate Playwright/Chromium mobile DOM + fake GATT test; run from firmware with Node + Playwright and installed Chromium (optional CHROMIUM_PATH). Not in default suite; real Bluetooth remains hardware-only.
 
@@ -62,7 +62,7 @@ This is an owner-reported physical result, not an automated test run. Specific r
 5. Merge accepted changes into main only with permission. Publish final stable tag from the exact tested build; release notes distinguish software and hardware checks. If merge alters code, retest relevant behavior. Do not overwrite a tag or a previous binary.
 
 
-## RC2 additional bench acceptance (pending)
+## RC2 additional bench acceptance (historical candidate)
 
 Use the new candidate artifact, not an earlier binary. Repeat all 23 owner checklist checks, including upgrade settings retention and cold boot. Record actual build SHA and checksum.
 
@@ -77,3 +77,24 @@ Use the new candidate artifact, not an earlier binary. Repeat all 23 owner check
 | Dependency and warnings | Approved target build must pass exact lockfile check, all host tests including CMake fixture and produce no new project-source warnings. Inspect current compiler output; no claim about warnings before target build. |
 
 Host tests cannot exercise physical LCD DMA/lock behavior, pairing, flash wear, actual NVS power-loss behavior, Wi-Fi radio or bootloader rollback. Optional mobile DOM test also needs Chromium; run it when its executable is installed. Recovery-journal replay is verified using stubbed storage interruptions, not physical power cuts. Settings changed before a journal commits are not guaranteed durable; never downgrade mid-save.
+
+
+## RC3 focused Bluetooth acceptance (pending)
+
+2026-12-30: Owner reports RC2 hardware testing complete; only concern is Bluetooth. About four out of five connection attempts do not produce the Android passkey prompt, preventing connection. When the prompt appears, pairing works. RC2 disabled bonding, so reconnects always require fresh authentication. The repeated prompt is a plausible contributor, not proof of the Android-side root cause.
+
+Regression: the updated test_rc2_contract.py fails against unchanged RC2 at the native bonding assertion and passes with RC3 changes. test_rc2.c verifies fresh/replacement authorization, rejects wrong connection, no config page, paused OTA, unauthenticated/non-SC/non-bonding or reduced key size, and retains existing encrypted/authenticated GATT authorization on reconnect. The C host groups, mock-GATT browser and source contract checks passed locally. The independent splash CMake fixture was not rerun because CMake is unavailable in the local environment; the approved Actions build runs the full suite. These are policy/source tests, not real Bluetooth traffic. Real Android pairing dialog behavior and NVS bond persistence require hardware.
+
+Use the existing canonical RC2 web page and approved RC3 app binary; record build commit and checksum. Test parked, using stable power. No browser packet changes.
+
+| Test | Pass criterion |
+| --- | --- |
+| First pairing after OTA | Existing gauge settings retained. Forget MicroSquirt Dash in Android Bluetooth settings if previous pairing state is stale. Open page 4, connect via Chrome, enter displayed passkey once; read and save a benign setting. |
+| Repeated reconnect | Disconnect/reconnect 15 times, including closing/reopening the Chrome tab; each connection succeeds without another passkey prompt. Browser device selection is fine. |
+| Trusted phone and power | Restart Android Bluetooth, restart phone, and cold-boot dash at least five times. Reconnect from pages 1 and 2; no passkey or setup-page requirement, settings readable. |
+| Unknown phone | From pages 1–3, attempt connection using a second unpaired phone; no passkey displayed and no configuration access. On page 4, wrong passkey must not authorize access; correct passkey allows configuration. Original phone can reconnect without a passkey after disconnecting second phone. |
+| Stale pairing | Forget the dash on a previously bonded phone, then try page 1 (no authorization/new overlay), then page 4 (fresh passkey). Check original settings and other phone's bond are retained. If Android holds a stale key, clear it once using Android settings. |
+| Full store | If four phones are available, enroll them one at a time. Verify bounded store behavior, no unauthenticated access, existing settings intact; an evicted peer must pair on page 4 again. |
+| Settings and OTA | Save a benign setting, verify Saved to flash, enter OTA using existing password, reinstall RC3 (or next approved candidate with unchanged security configuration). Reconnect after reboot without PIN and confirm settings. Check serial log for NVS, BLE and display allocation errors; no PINs/keys in logs. |
+
+Repeat affected RC2 regression tests (single controller, grouped save, OTA, cold boot and gauge-page navigation). No final V6.3 release until approved target build and hardware checks pass.

@@ -13,7 +13,7 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Main branch | **[V6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2)** | Published compiled baseline; physical validation ongoing |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | RC1 owner hardware checklist passed; RC2 reliability changes awaiting approved target build and bench tests |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | RC1 checklist passed; RC2 owner hardware testing complete with intermittent Android pairing prompt concern; RC3 persistent bonding fix pending approved build |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
@@ -126,7 +126,7 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target validation pending).
 - [x] Add project guardrails, engineering docs and regression-test policy.
 - [x] Add regression coverage for font-save retries and the dark-start BSP patch.
-- [x] Implement OTA and Bluetooth configuration hardening in RC2 source. Target compile and physical validation pending.
+- [x] Implement OTA and Bluetooth configuration hardening in RC2 source. RC2 owner hardware testing complete; RC3 persistent Bluetooth bonding fix pending target and physical validation.
 - [x] Establish a manual release workflow and publish the V6.2 baseline with release notes and a standalone binary.
 
 ### V7.0 — CAN expansion
@@ -186,6 +186,6 @@ See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade i
 
 ## Important limitations
 
-This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. RC2 requires a displayed Bluetooth pairing code and a device-specific OTA password; these changes await target and bench verification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
+This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. RC2 requires a displayed Bluetooth pairing code and a device-specific OTA password. RC3 retains these protections while remembering authenticated phones across restarts, pending target and bench verification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
 
 Built for an enthusiast's MicroSquirt-powered truck, with a focus on readable instrumentation, minimal dashboard clutter and straightforward configuration.

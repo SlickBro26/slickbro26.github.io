@@ -128,6 +128,27 @@ int main(void){
     assert(!ble_session_allowed(&session,42,true,true,true));assert(ble_session_allowed(&session,42,true,true,false));
     ble_session_reset(&session);assert(!ble_session_allowed(&session,42,true,true,false));
     assert(ble_session_connect(&session,43)&&session.slot==0&&session.custom==0&&session.kind==0&&session.index==0);
+    /* RC3: trusted reconnect is authorized only by current link encryption
+       and authentication, not by page number or remembered address. */
+    assert(!ble_session_allowed(&session,43,false,false,false));
+    assert(ble_session_allowed(&session,43,true,true,false));
+    assert(!ble_session_pairing_allowed(&session,43,false,false));
+    assert(!ble_session_pairing_allowed(&session,43,true,true));
+    assert(!ble_session_pairing_allowed(&session,42,true,false));
+    assert(ble_session_pairing_allowed(&session,43,true,false));
+    /* Stale-bond replacement cannot bypass the fresh-passkey policy. */
+    assert(!ble_session_replace_bond_allowed(&session,43,false,false,true,true,true,16));
+    assert(!ble_session_replace_bond_allowed(&session,43,true,true,true,true,true,16));
+    assert(!ble_session_replace_bond_allowed(&session,42,true,false,true,true,true,16));
+    assert(!ble_session_replace_bond_allowed(&session,43,true,false,false,true,true,16));
+    assert(!ble_session_replace_bond_allowed(&session,43,true,false,true,false,true,16));
+    assert(!ble_session_replace_bond_allowed(&session,43,true,false,true,true,false,16));
+    assert(!ble_session_replace_bond_allowed(&session,43,true,false,true,true,true,7));
+    assert(ble_session_replace_bond_allowed(&session,43,true,false,true,true,true,16));
+    ble_session_reset(&session);
+    assert(!ble_session_pairing_allowed(&session,43,true,false));
+    assert(!ble_session_replace_bond_allowed(&session,43,true,false,true,true,true,16));
+
 
     assert(!ota_upload_expired(0,14000,14999));assert(ota_upload_expired(0,0,15000));
     assert(ota_upload_expired(0,179999,180000));assert(ota_upload_expired(UINT32_MAX-10,UINT32_MAX-10,14990));
@@ -137,6 +158,6 @@ int main(void){
     save_ok=true;called=0;assert(ota_handoff(save_cb,blank_cb,wifi_cb)==OTA_HANDOFF_DISPLAY_FAILED&&called==12);
     blank_ok=true;called=0;assert(ota_handoff(save_cb,blank_cb,wifi_cb)==OTA_HANDOFF_WIFI_FAILED&&called==123);
     wifi_ok=true;called=0;assert(ota_handoff(save_cb,blank_cb,wifi_cb)==OTA_HANDOFF_OK&&called==123);
-    puts("RC2: NVS retry, latest edit, password validation/persistence, grouped edit, padding, session isolation and OTA deadline/handoff tests passed");
+    puts("RC2: NVS retry, latest edit, password validation/persistence, grouped edit, padding, session isolation, bond policy and OTA deadline/handoff tests passed");
     return 0;
 }

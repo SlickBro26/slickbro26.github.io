@@ -13,6 +13,24 @@ assert "ble_sm_inject_io" in ble and "ESP_LOGI(TAG,io.passkey" not in ble
 assert "save_task(" not in ble
 sdk = (root / "sdkconfig.defaults").read_text()
 assert "CONFIG_BT_NIMBLE_SM_SC=y" in sdk and "# CONFIG_BT_NIMBLE_SM_LEGACY is not set" in sdk
+# RC3 regression: RC2 explicitly disabled bonding and forgot authenticated peers.
+assert "ble_hs_cfg.sm_bonding=1;" in ble, "native BLE bonding must be enabled"
+assert "CONFIG_BT_NIMBLE_NVS_PERSIST=y" in sdk, "bond keys must survive a restart"
+assert "CONFIG_BT_NIMBLE_MAX_BONDS=3" in sdk
+assert "# CONFIG_BT_NIMBLE_HANDLE_REPEAT_PAIRING_DELETION is not set" in sdk
+assert "ble_hs_cfg.sm_mitm=1;" in ble and "ble_hs_cfg.sm_sc=1;" in ble
+assert "ble_hs_cfg.sm_our_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;" in ble
+assert "ble_hs_cfg.sm_their_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;" in ble
+assert "ble_hs_cfg.store_status_cb=ble_store_util_status_rr;" in ble
+assert ble.index("ble_store_config_init();") < ble.index("nimble_port_freertos_init(host_task);")
+connect = ble.split("case BLE_GAP_EVENT_CONNECT:")[1].split("case BLE_GAP_EVENT_DISCONNECT:")[0]
+assert connect.index("ble_session_pairing_allowed(") < connect.index("ble_gap_security_initiate(")
+repeat = ble.split("case BLE_GAP_EVENT_REPEAT_PAIRING:")[1].split("case BLE_GAP_EVENT_PASSKEY_ACTION:")[0]
+assert repeat.index("ble_session_replace_bond_allowed(") < repeat.index("return BLE_GAP_REPEAT_PAIRING_IGNORE;") < repeat.index("ble_store_util_delete_peer(&desc.peer_id_addr)") < repeat.index("return BLE_GAP_REPEAT_PAIRING_RETRY;")
+passkey = ble.split("case BLE_GAP_EVENT_PASSKEY_ACTION:")[1].split("case BLE_GAP_EVENT_ENC_CHANGE:")[0]
+assert passkey.index("ble_session_pairing_allowed(") < passkey.index("ble_sm_inject_io(")
+assert "ble_store_clear" not in ble and "nvs_flash_erase" not in ble
+
 ota = source("wifi_ota.c")
 assert "ChangeDash2026!" not in ota
 assert "ota_upload_expired(start,progress,now_ms())" in ota

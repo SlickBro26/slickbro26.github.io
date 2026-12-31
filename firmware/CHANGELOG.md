@@ -36,8 +36,14 @@ mechanism. Update the file, changelog and package filename together for each
 future release; the boot log prints the embedded application version.
 
 
-### V6.3 RC2 development (not built or released)
+### V6.3 RC2 development (test build, not released)
 - Single main-task settings writer, custom CAN / injector save retry and flash save acknowledgment.
 - Authenticated Bluetooth pairing with on-screen passcode, session-scoped selectors, full grouped gauge edits and device-specific OTA password.
 - OTA preflight and blanking checks, bounded uploads, idle exit, main-task reboot and pending-image rejection on UI startup failure.
 - Field-wise runtime comparisons, lockfile from successful V6.3 build, regression tests. Development candidates remain Actions artifacts; final release only after approval.
+
+
+### V6.3 RC3 development (not built or released)
+- Remember up to three authenticated BLE peers in NVS; subsequent encrypted/authenticated reconnections do not require a new passkey.
+- New pairing and controlled stale-bond replacement still require page 4, Secure Connections and the displayed passkey; explicitly request security on page-4 connection.
+- Retain existing single-client and OTA restrictions, GATT protocol, gauge settings and version. Add bond-policy and source regressions plus Android hardware acceptance tests.

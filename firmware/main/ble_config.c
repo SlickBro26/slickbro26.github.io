@@ -11,6 +11,7 @@
 #include "host/ble_gatt.h"
 #include "host/ble_gap.h"
 #include "host/ble_sm.h"
+#include "host/ble_store.h"
 #include "esp_random.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
@@ -22,6 +23,9 @@
 #include "ble_session.h"
 #include "ota_credentials.h"
 #include "settings_sync.h"
+
+/* ESP-IDF's native NimBLE bond store; backed by NVS when enabled. */
+void ble_store_config_init(void);
 
 static const char *TAG = "dash_ble";
 static ble_session_t session;
@@ -280,8 +284,18 @@ static int gap_event(struct ble_gap_event *event,void *arg)
     switch(event->type){
     case BLE_GAP_EVENT_CONNECT:
         if(event->connect.status!=0){advertise();break;}
-        if(!ble_session_connect(&session,event->connect.conn_handle) || atomic_load(&paused))
+        if(!ble_session_connect(&session,event->connect.conn_handle) || atomic_load(&paused)){
             ble_gap_terminate(event->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+            break;
+        }
+        /* On page 4, request security explicitly rather than relying solely on
+           a browser GATT read/write to trigger Android's pairing UI. On gauge
+           pages, protected GATT accesses still allow a stored bond to encrypt. */
+        if(ble_session_pairing_allowed(&session,event->connect.conn_handle,
+                                       atomic_load(&pairing_allowed),atomic_load(&paused))){
+            int rc=ble_gap_security_initiate(event->connect.conn_handle);
+            if(rc && rc!=BLE_HS_EALREADY) ESP_LOGW(TAG,"BLE security request: %d",rc);
+        }
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         if(session.connected && session.conn==event->disconnect.conn.conn_handle){
@@ -289,9 +303,29 @@ static int gap_event(struct ble_gap_event *event,void *arg)
         }
         advertise();break;
     case BLE_GAP_EVENT_ADV_COMPLETE: advertise();break;
+    case BLE_GAP_EVENT_REPEAT_PAIRING: {
+        /* A phone that lost its keys may request a new pairing. Never delete a
+           trusted bond just because a peer asks to pair on a gauge page. */
+        if(!ble_session_replace_bond_allowed(&session,event->repeat_pairing.conn_handle,
+                atomic_load(&pairing_allowed),atomic_load(&paused),
+                event->repeat_pairing.new_authenticated,event->repeat_pairing.new_sc,
+                event->repeat_pairing.new_bonding,event->repeat_pairing.new_key_size))
+            return BLE_GAP_REPEAT_PAIRING_IGNORE;
+        struct ble_gap_conn_desc desc;
+        if(ble_gap_conn_find(event->repeat_pairing.conn_handle,&desc)!=0)
+            return BLE_GAP_REPEAT_PAIRING_IGNORE;
+        int rc=ble_store_util_delete_peer(&desc.peer_id_addr);
+        if(rc!=0){
+            ESP_LOGW(TAG,"Could not replace stale BLE bond: %d",rc);
+            return BLE_GAP_REPEAT_PAIRING_IGNORE;
+        }
+        /* NimBLE retries pairing; the same displayed passkey gate still applies. */
+        return BLE_GAP_REPEAT_PAIRING_RETRY;
+    }
     case BLE_GAP_EVENT_PASSKEY_ACTION:
-        if(event->passkey.params.action==BLE_SM_IOACT_DISP && session.connected &&
-           event->passkey.conn_handle==session.conn && atomic_load(&pairing_allowed) && !atomic_load(&paused)){
+        if(event->passkey.params.action==BLE_SM_IOACT_DISP &&
+           ble_session_pairing_allowed(&session,event->passkey.conn_handle,
+                                      atomic_load(&pairing_allowed),atomic_load(&paused))){
             struct ble_sm_io io={0};io.action=BLE_SM_IOACT_DISP;
             io.passkey=100000U+esp_random()%900000U;
             atomic_store(&pairing_code,io.passkey);
@@ -302,8 +336,10 @@ static int gap_event(struct ble_gap_event *event,void *arg)
         break;
     case BLE_GAP_EVENT_ENC_CHANGE:
         atomic_store(&pairing_code,0);
-        if(event->enc_change.status!=0)
+        if(event->enc_change.status!=0){
+            ESP_LOGW(TAG,"BLE encryption/authentication failed: %d",event->enc_change.status);
             ble_gap_terminate(event->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+        }
         break;
     default:break;
     }
@@ -337,7 +373,12 @@ void ble_config_start(void)
     ble_hs_cfg.sm_io_cap=BLE_HS_IO_DISPLAY_ONLY;
     ble_hs_cfg.sm_mitm=1;
     ble_hs_cfg.sm_sc=1;
-    ble_hs_cfg.sm_bonding=0; /* Fresh authenticated pairing for every connection. */
+    /* Persist authenticated LE keys, not a MAC-address allowlist. */
+    ble_hs_cfg.sm_bonding=1;
+    ble_hs_cfg.sm_our_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
+    ble_hs_cfg.sm_their_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
+    ble_hs_cfg.store_status_cb=ble_store_util_status_rr;
+    ble_store_config_init();
     rc=ble_gatts_count_cfg(services);if(rc==0) rc=ble_gatts_add_svcs(services);
     if(rc){ESP_LOGE(TAG,"GATT init failed: %d",rc);return;}
     nimble_port_freertos_init(host_task);

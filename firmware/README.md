@@ -1,4 +1,6 @@
-# MicroSquirt AMOLED Dash — V6.3
+# MicroSquirt AMOLED Dash — V6.4 development
+
+Stable baseline: [V6.3 release](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3). V6.4 begins with the accepted implementation; gauge layout changes and target builds remain pending.
 
 **V6.3 boot fix:** keep the CO5300 display dark during BSP startup, render the
 existing splash before enabling the panel, and restore the saved brightness

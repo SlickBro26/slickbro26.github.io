@@ -54,3 +54,7 @@ future release; the boot log prints the embedded application version.
 - Published artifact from [build 52881046374](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52881046374), exact source commit `0402bb55b07ffd3d055561638f926aedb4f2450c`, 2,394,096 bytes; SHA-256 `e9a4b91bf6f8f4d4114ea2a14c3e4cdf6ed6ed4c9545ed0e8986933e8d9496c2`. No new target build, no code or web changes after acceptance.
 - Release: [v6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3). Previous binaries remain available. See [hardware acceptance record](../docs/TESTING.md#v63-stable-acceptance--2026-12-30).
 - V6.4 will focus on gauge layout refinement; V7.0 physical CAN expansion remains separate.
+
+
+### V6.4 development — layout refinement
+- Branched from the accepted V6.3 source and closeout documentation; firmware version metadata set to 6.4. No gauge layout has been changed yet; wait for the owner's preferred design and preview before implementing. No V6.4 target build or release authorized.

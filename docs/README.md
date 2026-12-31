@@ -1,6 +1,6 @@
 # Engineering documentation
 
-Start with [project rules](../AGENTS.md) and [project overview](../README.md). These documents describe the V6 architecture as of the V6.3 development branch, not a claim of physical validation.
+Start with [project rules](../AGENTS.md) and [project overview](../README.md). These documents describe the V6 architecture as of the accepted V6.3 baseline, now carried into the V6.4 development branch, not a claim of physical validation.
 
 | Document | Purpose |
 | --- | --- |

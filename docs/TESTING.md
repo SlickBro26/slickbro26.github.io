@@ -124,7 +124,7 @@ The owner approved an RC1 development build. [Actions run 52910388882](https://g
 - Application SHA-256: `8876bb6e144a43169e92a991e88a7a44879a094943d74e306d94dd992ec7f3b8`.
 - Artifact archive SHA-256: `e0bf0e4bb8cb68b7f8db2f07445141186eef04d22512433357245caa1090932e`.
 - [Build artifact](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882/artifacts/18307996705): archive digest independently matched GitHub metadata; extracted binary matched SHA256SUMS.txt and build-info provenance. Standalone OTA bin delivered without recompiling or creating a release.
-- The optional mobile Chromium test was not part of the default workflow; actual display, phone BLE, memory, NVS headroom and OTA hardware acceptance are pending. V6.3 remains the stable baseline.
+- The optional mobile Chromium test was not part of the default workflow; actual display, phone BLE, memory and NVS headroom have not passed hardware acceptance. The owner subsequently reported failed OTA startup (see below). V6.3 remains the stable baseline.
 
 Before an approved release, complete these tests parked on stable power:
 
@@ -143,3 +143,17 @@ Before an approved release, complete these tests parked on stable power:
 | Rollback | After a verified save only, roll back to V6.3 and check legacy six slots and bonds. Restore V6.4 and check hidden extra records remain. |
 
 The owner approved replacing the canonical Bluetooth webpage for RC1 testing on 2026-12-31. [Website-only commit 68aab8c](https://github.com/SlickBro26/slickbro26.github.io/commit/68aab8c19e7701ba736e5d9f5222926eca81a52d) copied the exact RC1 frontend to both web paths on main, updating only related documentation; [Pages deployment](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52912042574) passed and the live disconnected page displayed the new CAN snapshot preview. Actual phone BLE interaction remains pending. Do not publish stable V6.4 or subsequent frontend versions without owner approval.
+
+
+### V6.4 RC1 OTA startup failure — 2026-12-31
+
+**FAIL — owner hardware report:** OTA upload completed, the dash showed the splash once, went black and then booted V6.3. The Bluetooth page reported V6.3 and did not expose layout editing. No serial log or independent check of the flashed checksum has been supplied. This is consistent with the existing bootloader rollback protecting the accepted image; it does not establish whether the candidate crashed, failed the display lock/transition, or could not confirm itself. RC1 is not approved for release.
+
+Code inspection: `app_main` calls `wifi_ota_confirm_running_image()` only after `dash_ui_create()` and `dash_ui_finish_splash()` succeed. RC1 adds `render_active_gauges()` before loading the first real screen, plus two additional prebuilt LVGL templates and expanded gauge state. These are diagnostic leads, not established causes. The BLE page intentionally hides unavailable V6.4-only characteristics when V6.3 is running. Do not disable rollback, erase NVS/bonds, or force early image confirmation.
+
+Reproduction / acceptance gate for the fix:
+- Start with accepted V6.3, already saved settings and a trusted phone. On stable bench power or with the vehicle parked, attach a serial monitor before uploading the exact candidate application binary via OTA. Do not flash over the stable slot or change the partition table. Capture the complete boot log including reset reason, panic/backtrace, allocation/lock errors and OTA image state/confirmation through recovery; redact any credentials.
+- Reproduce RC1 once if needed to diagnose. Do not repeatedly upload a failing candidate or erase settings.
+- After the targeted fix and an approved RC2 build, repeat the upgrade with the same settings. Require successful splash-to-gauge transition, explicit image confirmation, BLE reporting V6.4 with layout controls, no unexpected restart, and five successful power cycles with settings and bonds retained.
+- Exercise CAN connected and disconnected and each first-page layout, with normal and night brightness. Check internal heap/largest DMA block and task stack headroom if instrumented; no allocation, lock or watchdog errors.
+- Keep existing OTA rollback enabled; verify recovery separately on a dedicated bench with a deliberately failed candidate, not on a running vehicle. Add a regression test for the actual cause when identified (host/source checks can cover testable logic, but cannot recreate LCD DMA or ESP32 bootloader execution). No tests of a fix have been run yet.

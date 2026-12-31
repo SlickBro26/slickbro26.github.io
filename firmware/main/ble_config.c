@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdatomic.h>
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "host/ble_hs.h"
@@ -34,6 +35,8 @@ static uint8_t addr_type;
 static atomic_bool paused,pairing_allowed;
 static atomic_uint accesses, pairing_code;
 static atomic_bool ui_dirty;
+static dash_preview_t connection_preview;
+static uint8_t preview_block;
 
 /* Custom 128-bit service and characteristics, identical in web/index.html. */
 static const ble_uuid128_t svc_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x11,0x00,0x00,0xa1);
@@ -54,6 +57,41 @@ static const ble_uuid128_t password_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,
 static const ble_uuid128_t save_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1a,0x00,0x00,0xa1);
 
 static const ble_uuid128_t layout_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1b,0x00,0x00,0xa1);
+
+static const ble_uuid128_t fill_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1c,0x00,0x00,0xa1);
+static const ble_uuid128_t snapshot_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x1d,0x00,0x00,0xa1);
+
+static int fill_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    (void)conn;(void)attr;(void)arg;
+    uint8_t b[DASH_FILL_PACKET_LEN];
+    if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR){
+        dash_fill_pack(session.slot,b);
+        return os_mbuf_append(ctxt->om,b,sizeof(b))==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR){
+        if(OS_MBUF_PKTLEN(ctxt->om)!=sizeof(b)||ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0)
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        if(!dash_fill_unpack(session.slot,b,sizeof(b)))return BLE_ATT_ERR_UNLIKELY;
+        settings_changed();ui_dirty=true;return 0;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
+}
+static int snapshot_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
+    (void)conn;(void)attr;(void)arg;
+    if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR){
+        uint8_t b[DASH_PREVIEW_PACKET_MAX];
+        unsigned n=dash_preview_pack(&connection_preview,preview_block,b);
+        return n && os_mbuf_append(ctxt->om,b,n)==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+    }
+    if(ctxt->op==BLE_GATT_ACCESS_OP_WRITE_CHR){
+        uint8_t block;
+        if(OS_MBUF_PKTLEN(ctxt->om)!=1||ble_hs_mbuf_to_flat(ctxt->om,&block,1,NULL)!=0)
+            return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+        if(block>=DASH_PREVIEW_BLOCK_COUNT)return BLE_ATT_ERR_UNLIKELY;
+        preview_block=block;return 0;
+    }
+    return BLE_ATT_ERR_UNLIKELY;
+}
 
 static int layout_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
     (void)conn;(void)attr;(void)arg;
@@ -281,6 +319,8 @@ WRAP(bundle)
 WRAP(password)
 WRAP(save)
 WRAP(layout)
+WRAP(fill)
+WRAP(snapshot)
 #define SEC_READ (BLE_GATT_CHR_F_READ|BLE_GATT_CHR_F_READ_ENC|BLE_GATT_CHR_F_READ_AUTHEN)
 #define SEC_WRITE (BLE_GATT_CHR_F_WRITE|BLE_GATT_CHR_F_WRITE_ENC|BLE_GATT_CHR_F_WRITE_AUTHEN)
 static const struct ble_gatt_svc_def services[]={
@@ -295,6 +335,8 @@ static const struct ble_gatt_svc_def services[]={
         {.uuid=&password_uuid.u,.access_cb=password_guard,.flags=SEC_READ|SEC_WRITE},
         {.uuid=&save_uuid.u,.access_cb=save_guard,.flags=SEC_READ},
         {.uuid=&layout_uuid.u,.access_cb=layout_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&fill_uuid.u,.access_cb=fill_guard,.flags=SEC_READ|SEC_WRITE},
+        {.uuid=&snapshot_uuid.u,.access_cb=snapshot_guard,.flags=SEC_READ|SEC_WRITE},
         {0}
     }}, {0}
 };
@@ -309,6 +351,13 @@ static int gap_event(struct ble_gap_event *event,void *arg)
             ble_gap_terminate(event->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
             break;
         }
+        /* Freeze all fresh CAN values at link establishment, before pairing or GATT reads. */
+        {
+            ecu_data_t data;
+            ecu_data_snapshot(&data,(uint32_t)(esp_timer_get_time()/1000));
+            dash_preview_capture(&connection_preview,&data);
+            preview_block=0;
+        }
         /* On page 4, request security explicitly rather than relying solely on
            a browser GATT read/write to trigger Android's pairing UI. On gauge
            pages, protected GATT accesses still allow a stored bond to encrypt. */
@@ -321,6 +370,7 @@ static int gap_event(struct ble_gap_event *event,void *arg)
     case BLE_GAP_EVENT_DISCONNECT:
         if(session.connected && session.conn==event->disconnect.conn.conn_handle){
             ble_session_reset(&session);atomic_store(&pairing_code,0);
+            preview_block=0;dash_preview_capture(&connection_preview,NULL);
         }
         advertise();break;
     case BLE_GAP_EVENT_ADV_COMPLETE: advertise();break;

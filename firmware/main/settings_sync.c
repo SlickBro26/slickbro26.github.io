@@ -21,7 +21,8 @@ bool settings_save_pending(void) {
     bool custom=ecu_custom_save_pending();
     bool credentials=ota_credentials_save_pending();
     bool layout=dash_layout_save_pending();
-    bool ok=config && fonts && custom && credentials && layout;
+    bool fill=dash_fill_save_pending();
+    bool ok=config && fonts && custom && credentials && layout && fill;
     if(ok) atomic_store(&committed,cutoff);
     atomic_store(&failed,!ok);
     return ok && atomic_load(&revision)==cutoff;

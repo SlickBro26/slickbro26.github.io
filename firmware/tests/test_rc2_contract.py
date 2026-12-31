@@ -5,8 +5,15 @@ import re
 root = Path(__file__).resolve().parents[1]
 source = lambda name: (root / "main" / name).read_text()
 ble = source("ble_config.c")
-assert len(re.findall(r"\.access_cb=\w+_guard,\.flags=SEC_", ble)) == 10
+assert len(re.findall(r"\.access_cb=\w+_guard,\.flags=SEC_", ble)) == 12
 assert "layout_uuid.u,.access_cb=layout_guard,.flags=SEC_READ|SEC_WRITE" in ble
+for name in ("fill","snapshot"):
+    assert f"{name}_uuid.u,.access_cb={name}_guard,.flags=SEC_READ|SEC_WRITE" in ble
+assert "ecu_data_snapshot(&data" in ble and "dash_preview_capture(&connection_preview,&data)" in ble
+assert "bool fill=dash_fill_save_pending();" in source("settings_sync.c")
+assert "lv_bar_set_mode(bars[i], LV_BAR_MODE_RANGE)" in source("dash_ui.c")
+assert "dash_fill_arc_reverse(view,i,fill)" in source("dash_ui.c")
+assert "direction_changed || pct!=bar_pct_cache[i]" in source("dash_ui.c")
 assert "desc.sec_state.encrypted,desc.sec_state.authenticated" in ble
 assert "BLE_GATT_CHR_F_READ_AUTHEN" in ble and "BLE_GATT_CHR_F_WRITE_AUTHEN" in ble
 assert "BLE_SM_IOACT_DISP" in ble and "atomic_load(&pairing_allowed)" in ble

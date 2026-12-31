@@ -14,10 +14,10 @@ Phone Web Bluetooth → NimBLE GATT callbacks → validated shared configuration
 | gauge_config.c | Stable 130 channel IDs and defaults, base settings, NVS migration, units and derived channel access. |
 | dash_preferences.c | Shared RGB palette, names, per-slot precision/unit placement/smoothing, alarm gates and timing, brightness, NVS. This is the single alarm/color implementation used by the UI. |
 | page_fonts.c | Original four independent font presets, legacy font packet, deferred NVS persistence. |
-| dash_layout.c | V6.4 validated page count/layout, stable slot mapping and extra-page font preferences; versioned record and deferred saves. |
+| dash_layout.c | V6.4 validated page count/layout, stable slot mapping, extra-page font preferences and per-slot fill direction; versioned records and deferred saves. |
 | custom_sensors.c | Save/load 12 custom CAN mappings and injection events. |
 | dash_ui.c | Six reusable LVGL templates (four gauge layouts plus I/O and setup), fonts, instant swipes, gesture/tap cancellation, display rendering, setup editor, OTA request. |
-| ble_config.c | NimBLE service and ten protected GATT characteristics (V6.4), packet validation and RAM edits. |
+| ble_config.c | NimBLE service and twelve protected GATT characteristics (V6.4), packet validation, RAM edits and connection-time CAN snapshot. |
 | wifi_ota.c | On-demand AP, HTTP application upload, boot partition selection, reboot, rollback confirmation. |
 | remote_io.c | Four local simulated AUX states only. |
 | splash_image.c / splash.rgb565 | Embedded full-screen RGB565 splash. |

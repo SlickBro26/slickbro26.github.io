@@ -33,3 +33,12 @@ void dash_layout_get(dash_layout_t *out);
 void dash_layout_pack(uint8_t *out);
 bool dash_layout_unpack(const uint8_t *packet, unsigned length);
 bool dash_layout_save_pending(void);
+
+#define DASH_FILL_PACKET_LEN 3
+#define DASH_FILL_LEFT 0
+#define DASH_FILL_RIGHT 1
+uint8_t dash_fill_get(unsigned slot);
+bool dash_fill_unpack(unsigned slot,const uint8_t *packet,unsigned length);
+void dash_fill_pack(unsigned slot,uint8_t *out);
+bool dash_fill_save_pending(void);
+bool dash_fill_arc_reverse(dash_view_t view,unsigned position,uint8_t direction);

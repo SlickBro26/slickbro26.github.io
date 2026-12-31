@@ -2,6 +2,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const elements=new Map();
 class Element{
  constructor(){this._value='';this.type='';this.checked=false;this.disabled=false;this.hidden=false;this.style={};this.classList={toggle(){}};this.items=[];}
+ setAttribute(k,v){(this.attrs??={})[k]=String(v)}
+ getAttribute(k){return this.attrs?.[k]}
  get value(){return this._value}set value(x){this._value=String(x)}
  replaceChildren(...items){this.items=items;this.value=items[0]?.value??''}
  append(...items){this.items.push(...items)}
@@ -38,7 +40,7 @@ const set=(id,v)=>get(id).value=v;
  set('channel',14);get('channel').onchange();await new Promise(r=>setImmediate(r));
  set('gaugeName','Spark advance');set('precision',2);set('placement',3);set('smoothing',90);
  get('enabled0').checked=true;set('count0',2);set('join0',1);set('condCh00',0);set('condOp00',0);set('condVal00',1200);set('condCh01',10);set('condOp01',2);set('condVal01',60);set('delay0',1.5);set('grace0',3);set('hyst0',2);
- run('preview()');assert.match(get('previewValue').textContent,/\.\d\d°$/);
+ run('preview()');assert.equal(get('previewValue').textContent,'--'); // old firmware never fabricates data
  await run('saveGauge()');assert.equal(records.get('g0')[2],14);assert.deepEqual(Array.from(records.get('p0:0').slice(0,6)),[1,0,0,90,2,3]);
  assert.deepEqual(Array.from(records.get('p1:0').slice(0,9)),[1,1,0,2,1,15,0,30,0]);
  assert.equal(v(records.get('p1:0')).getFloat32(9,true),2);
@@ -71,6 +73,37 @@ const set=(id,v)=>get(id).value=v;
  await run('loadSecurity()');assert.equal(get('otaPassword').value,'first-password-123');assert.equal(get('otaPassword').type,'password');
  set('otaPassword','short');await assert.rejects(run('saveSecurity()'),/12–63/);
  set('otaPassword','new-password-123');await run('saveSecurity()');assert.equal(String.fromCharCode(...credential),'new-password-123');
+ // V6.4 connection snapshot: 130 native values, explicit missing channels, all 3 blocks.
+ let block=0,reads=0,rpm=3200,corruptSnapshot=false;
+ sandbox.mocks.snapshot={async writeValueWithResponse(x){assert.equal(x.length,1);block=x[0]},async readValue(){
+   reads++;const count=Math.min(48,130-block*48),x=b(3+4*count);x.set([1,corruptSnapshot?99:block,count]);
+   for(let i=0;i<count;i++){const ch=block*48+i;v(x).setFloat32(3+4*i,({0:rpm,1:10,2:212,14:16.25,129:17})[ch]??NaN,true)}return v(x)
+ }};
+ sandbox.mocks.fill={async readValue(){return read('fill'+slot,()=>Uint8Array.of(1,slot,0))},async writeValueWithResponse(x){assert.equal(x[1],slot);write('fill'+slot,x)}};
+ await run('loadCanSnapshot()');assert.equal(reads,3);assert.equal(run('snapshotValues[129]'),17);assert.equal(run('snapshotValues[3]'),null);
+ rpm=4500;run('preview()');assert.equal(get('previewValue').textContent,'16.25°');
+ assert.equal(run('snapshotValues[0]'),3200);assert.equal(reads,3);
+ set('channel',0);get('channel').onchange();await new Promise(r=>setImmediate(r));
+ set('num0',0);set('num1',6400);set('precision',0);set('placement',1);
+ run('preview()');assert.equal(get('previewValue').textContent,'3200');
+ assert.equal(get('previewTrack').getAttribute('d'),run('arcPath(205,130,205)'));
+ assert.equal(get('previewFill').getAttribute('d'),run('arcPath(205,65,205)'));
+ set('fillDirection',1);run('preview()');
+ assert.equal(get('previewFill').getAttribute('d'),run('arcPath(335,-65,205)'));
+ await run('saveGauge()');assert.deepEqual(Array.from(records.get('fill0')),[1,0,1]);
+ assert.equal(get('fillDirection').value,'1');
+ set('slot',1);get('slot').onchange();await new Promise(r=>setImmediate(r));
+ set('num0',0);set('num1',20);set('fillDirection',0);run('preview()');
+ assert.equal(get('previewTrack').getAttribute('d'),run('arcPath(25,130,205)'));
+ assert.equal(get('previewFill').getAttribute('d'),run('arcPath(155,-65,205)'));
+ set('fillDirection',1);run('preview()');assert.equal(get('previewFill').getAttribute('d'),run('arcPath(25,65,205)'));
+ set('slot',0);get('slot').onchange();await new Promise(r=>setImmediate(r));assert.equal(get('fillDirection').value,'1');
+
+ set('channel',3);get('channel').onchange();await new Promise(r=>setImmediate(r));
+ assert.equal(get('previewValue').textContent,'--');assert.equal(get('previewFill').getAttribute('d'),'');
+ set('channel',2);get('channel').onchange();await new Promise(r=>setImmediate(r));
+ set('unit',1);get('unit').onchange();set('precision',2);set('placement',3);run('preview()');
+ assert.equal(get('previewValue').textContent,'100.00°C');assert.equal(reads,3);
  // V6.4: custom page layouts and stable, sparse gauge IDs.
  sandbox.mocks.pageLayout={async readValue(){return read('layout',()=>Uint8Array.of(1,2,2,4,2,2,2,2,1,1,1,1))},async writeValueWithResponse(x){write('layout',x)}};
  await run('loadPages()');assert.deepEqual(get('slot').items.map(x=>x.value),['0','1','2','3','4','5']);
@@ -79,23 +112,45 @@ const set=(id,v)=>get(id).value=v;
  await run('savePages()');assert.equal(get('slot').items.length,24);
  assert.deepEqual(get('slot').items.slice(0,8).map(x=>x.value),['0','1','6','7','2','3','4','5']);
  assert.equal(get('slot').items.at(-1).value,'23');
+ set('channel',0);get('channel').onchange();await new Promise(r=>setImmediate(r));
+ set('num0',0);set('num1',6400);set('fillDirection',1);run('preview()');
+ assert.equal(get('previewBarFill').getAttribute('width'),'155');
+ assert.equal(get('previewBarFill').getAttribute('x'),'233');
+ assert.equal(get('previewTrack').style.display,'none');
+ set('fillDirection',0);run('preview()');assert.equal(get('previewBarFill').getAttribute('x'),'78');
+
  set('slot',23);get('slot').onchange();await new Promise(r=>setImmediate(r));
- assert.equal(run('selectedSlot'),23);set('gaugeName','Last gauge');await run('saveGauge()');
+ assert.equal(run('selectedSlot'),23);set('gaugeName','Last gauge');set('fillDirection',1);await run('saveGauge()');assert.deepEqual(Array.from(records.get('fill23')),[1,23,1]);
  assert.equal(records.get('g23')[1],23);
  assert.equal(records.get('p1:47')[2],47);
  set('gaugeName','Hidden draft');set('pageCount',1);get('pageCount').onchange();set('pageLayout0',1);
  await run('savePages()');assert.equal(get('slot').items.length,1);assert.equal(run('selectedSlot'),0);
  assert.equal(get('pageRow5').hidden,true);
+ assert.equal(get('previewTrack').getAttribute('d'),run('arcPath(145,250,203)'));
  assert.equal(records.get('layout')[7],4); // hidden page's layout retained
  set('pageCount',6);set('pageLayout0',3);await run('savePages()');
  assert.equal(get('slot').items.length,23);
  assert.deepEqual(get('slot').items.slice(0,3).map(x=>x.value),['0','1','6']);
- set('slot',23);get('slot').onchange();assert.equal(get('gaugeName').value,'Hidden draft');
+ for(const [id,start,sweep] of [[0,190,160],[1,100,70],[6,10,70]]){
+   set('slot',id);get('slot').onchange();await new Promise(r=>setImmediate(r));
+   set('channel',0);get('channel').onchange();await new Promise(r=>setImmediate(r));
+   set('num0',0);set('num1',6400);set('fillDirection',0);run('preview()');
+   assert.equal(get('previewTrack').getAttribute('d'),run('arcPath('+start+','+sweep+',205)'));
+   assert.equal(get('previewFill').getAttribute('d'),run('arcPath('+(id?start+sweep:start)+','+(id?-sweep/2:sweep/2)+',205)'));
+   set('fillDirection',1);run('preview()');
+   assert.equal(get('previewFill').getAttribute('d'),run('arcPath('+(id?start:start+sweep)+','+(id?sweep/2:-sweep/2)+',205)'));
+ }
+ set('slot',23);get('slot').onchange();assert.equal(get('gaugeName').value,'Hidden draft');assert.equal(get('fillDirection').value,'1');
  await run('loadFonts()');set('extraFont3',3);await run('saveFonts()');assert.equal(records.get('layout')[11],3);
  assert.equal(records.get('layout')[2],3);
  // Out-of-range records are rejected before any UI remapping.
  const valid=records.get('layout').slice();const corrupt=valid.slice();corrupt[7]=0;records.set('layout',corrupt);
  await assert.rejects(run('loadPages()'),/Invalid page layout/);records.set('layout',valid);
+ // Snapshot changes only on a new fetch; malformed blocks reject the entire snapshot.
+ await run('loadCanSnapshot()');assert.equal(run('snapshotValues[0]'),4500);
+ corruptSnapshot=true;await assert.rejects(run('loadCanSnapshot()'),/Invalid CAN snapshot/);
+ assert.equal(run('snapshotValues'),null);
+ delete sandbox.mocks.snapshot;delete sandbox.mocks.fill;await run('loadCanSnapshot()');
  // Old firmware still exposes exactly six original gauge IDs.
  delete sandbox.mocks.pageLayout;await run('applyLayoutRecord(null)');assert.equal(get('slot').items.length,6);
  assert.equal(get('slot').items.at(-1).value,'5');

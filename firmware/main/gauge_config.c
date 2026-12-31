@@ -380,3 +380,19 @@ void gauge_set_unit(gauge_config_t *c,uint8_t alternate) {
     }
     c->alternate_unit=alternate;
 }
+
+void dash_preview_capture(dash_preview_t *out,const ecu_data_t *data) {
+    for(unsigned i=0;i<GAUGE_CHANNEL_COUNT;i++){
+        float value=data && !data->data_is_simulated?gauge_channel_read((uint8_t)i,data):NAN;
+        out->values[i]=isfinite(value)?value:NAN;
+    }
+}
+unsigned dash_preview_pack(const dash_preview_t *snapshot,unsigned block,uint8_t *out) {
+    if(block>=DASH_PREVIEW_BLOCK_COUNT)return 0;
+    unsigned start=block*DASH_PREVIEW_BLOCK_CHANNELS,count=GAUGE_CHANNEL_COUNT-start;
+    if(count>DASH_PREVIEW_BLOCK_CHANNELS)count=DASH_PREVIEW_BLOCK_CHANNELS;
+    out[0]=1;out[1]=(uint8_t)block;out[2]=(uint8_t)count;
+    /* ESP32 and the host test target use little-endian IEEE float32. */
+    for(unsigned i=0;i<count;i++)memcpy(out+3+4*i,&snapshot->values[start+i],4);
+    return 3+4*count;
+}

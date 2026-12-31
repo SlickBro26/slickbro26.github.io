@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #define NEAR(a,b) assert(fabsf((a)-(b))<0.01f)
 int main(void) {
  ecu_data_t d; ecu_data_init(); ecu_data_snapshot(&d,0); assert(!d.ecu_connected && isnan(d.rpm));
@@ -59,8 +60,29 @@ int main(void) {
  mapping.offset=7;assert(!ecu_custom_set(3,&mapping));
  mapping.offset=1;mapping.flags=0;assert(ecu_custom_set(3,&mapping));
  ecu_data_snapshot(&d,732);assert(isnan(gauge_channel_read(43,&d)));
+ /* Freeze the actual values, including a configured custom sensor and derived duty. */
+ dash_preview_t snap;dash_preview_capture(&snap,&d);
+ NEAR(snap.values[0],5000);NEAR(snap.values[3],82.4f);
+ NEAR(snap.values[18],5000*2*2/1200.0f);assert(isnan(snap.values[43]));
+ uint8_t packet[DASH_PREVIEW_PACKET_MAX];
+ for(unsigned block=0;block<DASH_PREVIEW_BLOCK_COUNT;block++){
+     unsigned count=block==2?34:48;
+     assert(dash_preview_pack(&snap,block,packet)==3+4*count);
+     assert(packet[0]==1&&packet[1]==block&&packet[2]==count);
+     for(unsigned i=0;i<count;i++){
+         float unpacked;memcpy(&unpacked,packet+3+4*i,4);
+         float expected=snap.values[block*48+i];
+         assert(isnan(expected)?isnan(unpacked):unpacked==expected);
+     }
+ }
+ assert(!dash_preview_pack(&snap,DASH_PREVIEW_BLOCK_COUNT,packet));
  ecu_data_snapshot(&d,2000);assert(d.ecu_connected);NEAR(d.rpm,5000);
  ecu_data_snapshot(&d,2221);assert(!d.ecu_connected && isnan(d.rpm) && isnan(d.custom[0]));
+ assert(snap.values[0]==5000);NEAR(snap.values[3],82.4f); /* unchanged after expiry */
+ dash_preview_capture(&snap,&d);
+ for(unsigned i=0;i<GAUGE_CHANNEL_COUNT;i++)assert(isnan(snap.values[i]));
+ d.rpm=9000;d.data_is_simulated=true;dash_preview_capture(&snap,&d);
+ assert(isnan(snap.values[0]));
  /* Independent expiry / rollover. */
  ecu_data_init();assert(ecu_data_decode(1520,g0,8,UINT32_MAX-10));ecu_data_snapshot(&d,20);
  assert(d.ecu_connected && d.rpm==5000 && isnan(d.map_kpa));

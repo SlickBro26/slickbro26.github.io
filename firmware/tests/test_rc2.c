@@ -16,7 +16,7 @@
 
 typedef struct { const char *name; unsigned ns; unsigned char bytes[4096];size_t n; } blob_t;
 static blob_t blobs[]={{.name="slots_v3",.ns=1},{.name="can_custom_v1",.ns=1},{.name="can_tx_v1",.ns=1},{.name="inj_events_v1",.ns=1},
- {.name="prefs_v1",.ns=2},{.name="cfg_tx_v1",.ns=2},{.name="fonts_v1",.ns=3},{.name="password_v1",.ns=4},{.name="layout_v1",.ns=3},
+ {.name="prefs_v1",.ns=2},{.name="cfg_tx_v1",.ns=2},{.name="fonts_v1",.ns=3},{.name="password_v1",.ns=4},{.name="layout_v1",.ns=3},{.name="fill_v1",.ns=3},
  {.name="g06_v1",.ns=2},{.name="g23_v1",.ns=2}};
 static unsigned fail_open,fail_set,fail_commit,sets,commits,opens;
 static bool change_during_save;
@@ -175,6 +175,34 @@ int main(void){
     blob_t *stored_layout=find_blob(3,"layout_v1");stored_layout->bytes[6]=0;
     dash_layout_init();dash_layout_get(&layout);assert(layout.count==2&&layout.gauges[0]==2&&layout.gauges[1]==4);
     dash_slot_snapshot(23,&extra,&extra_pref);assert(!strcmp(extra_pref.title,"Last"));
+    /* Each stable gauge position has its own persisted direction, hidden or visible. */
+    for(unsigned i=0;i<GAUGE_SLOTS;i++){
+        assert(dash_fill_get(i)==DASH_FILL_LEFT);
+        uint8_t p[]={1,(uint8_t)i,(uint8_t)(i%2)};
+        assert(dash_fill_unpack(i,p,sizeof(p)));
+        uint8_t result[3];dash_fill_pack(i,result);assert(!memcmp(result,p,sizeof(p)));
+    }
+    uint8_t f[]={1,23,1};
+    assert(!dash_fill_unpack(22,f,sizeof(f))&&!dash_fill_unpack(24,f,sizeof(f)));
+    assert(!dash_fill_unpack(23,f,2));
+    f[0]=2;assert(!dash_fill_unpack(23,f,sizeof(f)));f[0]=1;
+    f[2]=2;assert(!dash_fill_unpack(23,f,sizeof(f)));f[2]=1;
+    settings_changed();fail_commit=1;
+    assert(!settings_save_pending()&&settings_status()==SETTINGS_RETRY);
+    f[2]=0;assert(dash_fill_unpack(23,f,sizeof(f)));settings_changed();
+    assert(settings_save_pending()&&settings_status()==SETTINGS_SAVED);
+    assert(find_blob(3,"fill_v1")->n==25);
+    dash_layout_init();
+    for(unsigned i=0;i<23;i++)assert(dash_fill_get(i)==i%2);
+    assert(dash_fill_get(23)==0);
+    assert(find_blob(1,"slots_v3")->n==legacy_len&&find_blob(2,"prefs_v1")->n==prefs_len);
+    for(unsigned pos=0;pos<3;pos++)for(unsigned dir=0;dir<2;dir++){
+        assert(dash_fill_arc_reverse(DASH_VIEW_ONE,pos,dir)==(dir==1));
+        assert(dash_fill_arc_reverse(DASH_VIEW_TWO,pos,dir)==((pos==1)!=(dir==1)));
+        assert(dash_fill_arc_reverse(DASH_VIEW_THREE,pos,dir)==((pos>0)!=(dir==1)));
+    }
+    find_blob(3,"fill_v1")->bytes[24]=2;dash_layout_init();
+    for(unsigned i=0;i<GAUGE_SLOTS;i++)assert(dash_fill_get(i)==DASH_FILL_LEFT);
     /* Exhaustively verify all 4^6 arrangements at every active page count. */
     for(unsigned count=1;count<=DASH_MAX_GAUGE_PAGES;count++){
         dash_layout_defaults(&layout);layout.count=(uint8_t)count;

@@ -10,7 +10,7 @@ const path=require('node:path');
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     const record=new Map(), writes=[], len=[22,25,19,22,6];
-    let slot=0,kind=0,index=0,customSlot=0;
+    let slot=0,kind=0,index=0,customSlot=0,block=0;
     const u=(a)=>new Uint8Array(a),v=b=>new DataView(b.buffer);
     const setName=(b,o,s)=>{for(let j=0;j<s.length;j++)b[o+j]=s.charCodeAt(j)};
     const palette=[['Cyan',0x25c9e8],['Orange',0xff9b42],['Green',0x43d18b],['Red',0xf05252],['White',0xf2f6fa],['Blue',0x4285f4],['Yellow',0xf5d45d],['Gray',0x8795a4]];
@@ -26,14 +26,16 @@ const path=require('node:path');
        if(n==='15')b=get('engine',()=>u(4));if(n==='16')b=get('fonts',()=>u([1,1,1,1,1]));
        if(n==='17')b=get('p'+kind+':'+index,()=>makePref(kind,index));
        if(n==='19')b=u(Array.from('mock-pass-123456',c=>c.charCodeAt(0)));
+       if(n==='1c')b=get('fill'+slot,()=>u([1,slot,0]));
+       if(n==='1d'){const count=Math.min(48,130-block*48);b=u(3+4*count);b.set([1,block,count]);for(let i=0;i<count;i++)v(b).setFloat32(3+i*4,({0:3200,14:16.25,23:50})[48*block+i]??NaN,true)}
        if(n==='1a')b=u([0]);if(n==='1b')b=get('layout',()=>u([1,2,2,4,2,2,2,2,1,1,1,1]));return v(b.slice())},
       async writeValueWithResponse(b){if(n==='12')slot=b[0];if(n==='13'){if(b[1]!==slot)throw Error('Wrong slot');save('g'+slot,b)}
        if(n==='14'){if(b.length===1)customSlot=b[0];else save('c'+customSlot,b)}
-       if(n==='15')save('engine',b);if(n==='16')save('fonts',b);if(n==='1b')save('layout',b);
+       if(n==='1c')save('fill'+slot,b);if(n==='1d')block=b[0];if(n==='15')save('engine',b);if(n==='16')save('fonts',b);if(n==='1b')save('layout',b);
        if(n==='18'){const i=b[1];save('g'+i,b.slice(0,34));save('p0:'+i,b.slice(34,56));save('p1:'+(i*2),b.slice(56,81));save('p1:'+(i*2+1),b.slice(81));}
        if(n==='17'){if(b.length===2){kind=b[0];index=b[1]}else{if(b[1]!==kind||b[2]!==index)throw Error('Wrong preference selection');save('p'+kind+':'+index,b)}}}});
     let disconnect;
-    const service={async getCharacteristic(id){const n=id.slice(6,8);if(!window.mockModern&&['18','19','1a','1b'].includes(n))throw new DOMException('Not found','NotFoundError');return mk(n)}};
+    const service={async getCharacteristic(id){const n=id.slice(6,8);if(!window.mockModern&&['18','19','1a','1b','1c','1d'].includes(n))throw new DOMException('Not found','NotFoundError');return mk(n)}};
     const device={addEventListener(n,f){disconnect=f},gatt:{async connect(){return {async getPrimaryService(){return service}}},disconnect(){disconnect?.()}}};
     Object.defineProperty(navigator,'bluetooth',{value:{async requestDevice(){return device}},configurable:true});
     window.mockWrites=writes;
@@ -49,7 +51,7 @@ const path=require('node:path');
   await page.locator('#smoothing').evaluate(e=>{e.value='90';e.dispatchEvent(new Event('input',{bubbles:true}))});
   await page.locator('#slot').selectOption('1');await page.waitForFunction(()=>!document.querySelector('#editor').inert);
   await page.locator('#slot').selectOption('0');assert.equal(await page.locator('#gaugeName').inputValue(),'Spark advance');
-  assert.match(await page.locator('#previewValue').textContent(),/\.\d\d°$/);
+  assert.equal(await page.locator('#previewValue').textContent(),'--');
   // Both alarm sides, conditions and low/high thresholds.
   await page.locator('[data-sub=alarms]').click();await page.locator('#enabled0').check();
   await page.locator('#count0').selectOption('2');await page.locator('#join0').selectOption('1');
@@ -118,8 +120,12 @@ const path=require('node:path');
   if(process.env.SCREENSHOTS)await page.screenshot({path:'/tmp/v64_pages.png',fullPage:true});
   await page.locator('[data-tab=gauges]').click();await page.locator('[data-sub=layout]').click();
   await page.locator('#slot').selectOption('23');await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  assert.equal(await page.locator('#previewValue').textContent(),'50 %');
+  assert.equal(await page.locator('#previewBarFill').getAttribute('width'),'155');
+  await page.locator('#fillDirection').selectOption('1');
+  assert.equal(await page.locator('#previewBarFill').getAttribute('x'),'233');
   await page.locator('#gaugeName').fill('Page six last');await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
-  writes=await page.evaluate(()=>window.mockWrites);assert.equal(get('g23')[1],23);
+  writes=await page.evaluate(()=>window.mockWrites);assert.equal(get('g23')[1],23);assert.deepEqual(get('fill23'),[1,23,1]);
   await page.locator('#gaugeName').fill('Keep this draft');
   await page.locator('[data-tab=display]').click();await page.locator('#pagesTab').click();
   await page.locator('#pageCount').selectOption('1');await page.locator('#pageLayout0').selectOption('3');

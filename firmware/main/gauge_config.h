@@ -48,3 +48,11 @@ const char *gauge_unit(const gauge_config_t *c);
 float gauge_convert(const gauge_config_t *c, float value);
 float gauge_step(const gauge_config_t *c);
 void gauge_set_unit(gauge_config_t *c, uint8_t alternate);
+
+/* Frozen native-unit channel readings, including custom/derived channels. */
+#define DASH_PREVIEW_BLOCK_CHANNELS 48
+#define DASH_PREVIEW_BLOCK_COUNT ((GAUGE_CHANNEL_COUNT+DASH_PREVIEW_BLOCK_CHANNELS-1)/DASH_PREVIEW_BLOCK_CHANNELS)
+#define DASH_PREVIEW_PACKET_MAX (3+4*DASH_PREVIEW_BLOCK_CHANNELS)
+typedef struct {float values[GAUGE_CHANNEL_COUNT];} dash_preview_t;
+void dash_preview_capture(dash_preview_t *out,const ecu_data_t *data);
+unsigned dash_preview_pack(const dash_preview_t *snapshot,unsigned block,uint8_t *out);

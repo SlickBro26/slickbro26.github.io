@@ -7,7 +7,8 @@
 
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 static dash_layout_t state = {2,{2,4,2,2,2,2},{1,1,1,1}};
-static bool dirty;
+static bool dirty, fill_dirty;
+static uint8_t fills[DASH_TOTAL_SLOTS];
 
 void dash_layout_defaults(dash_layout_t *out) {
     *out=(dash_layout_t){2,{2,4,2,2,2,2},{1,1,1,1}};
@@ -65,14 +66,20 @@ static void encode(const dash_layout_t *v,uint8_t *p) {
 void dash_layout_init(void) {
     dash_layout_t loaded;
     dash_layout_defaults(&loaded);
-    uint8_t packet[DASH_LAYOUT_PACKET_LEN];nvs_handle_t h;
+    uint8_t packet[DASH_LAYOUT_PACKET_LEN], directions[DASH_TOTAL_SLOTS+1]={0};nvs_handle_t h;
     if(nvs_open("dash_ui",NVS_READONLY,&h)==ESP_OK){
         size_t n=sizeof(packet);dash_layout_t candidate;
         if(nvs_get_blob(h,"layout_v1",packet,&n)==ESP_OK && n==sizeof(packet) &&
            decode(packet,(unsigned)n,&candidate))loaded=candidate;
+        n=sizeof(directions);
+        bool valid=nvs_get_blob(h,"fill_v1",directions,&n)==ESP_OK && n==sizeof(directions) && directions[0]==1;
+        for(unsigned i=1;i<sizeof(directions);i++)if(directions[i]>DASH_FILL_RIGHT)valid=false;
+        if(!valid)memset(directions,0,sizeof(directions));
         nvs_close(h);
     }
-    portENTER_CRITICAL(&mux);state=loaded;dirty=false;portEXIT_CRITICAL(&mux);
+    portENTER_CRITICAL(&mux);
+    state=loaded;dirty=false;memcpy(fills,directions+1,sizeof(fills));fill_dirty=false;
+    portEXIT_CRITICAL(&mux);
 }
 void dash_layout_get(dash_layout_t *out) {
     portENTER_CRITICAL(&mux);*out=state;portEXIT_CRITICAL(&mux);
@@ -102,4 +109,41 @@ bool dash_layout_save_pending(void) {
     }
     if(!ok){portENTER_CRITICAL(&mux);dirty=true;portEXIT_CRITICAL(&mux);}
     return ok;
+}
+
+uint8_t dash_fill_get(unsigned slot) {
+    if(slot>=DASH_TOTAL_SLOTS)return DASH_FILL_LEFT;
+    portENTER_CRITICAL(&mux);uint8_t value=fills[slot];portEXIT_CRITICAL(&mux);
+    return value;
+}
+void dash_fill_pack(unsigned slot,uint8_t *out) {
+    out[0]=1;out[1]=(uint8_t)slot;out[2]=dash_fill_get(slot);
+}
+bool dash_fill_unpack(unsigned slot,const uint8_t *p,unsigned n) {
+    if(!p || n!=DASH_FILL_PACKET_LEN || p[0]!=1 || slot>=DASH_TOTAL_SLOTS ||
+       p[1]!=slot || p[2]>DASH_FILL_RIGHT)return false;
+    portENTER_CRITICAL(&mux);
+    if(fills[slot]!=p[2]){fills[slot]=p[2];fill_dirty=true;}
+    portEXIT_CRITICAL(&mux);
+    return true;
+}
+bool dash_fill_save_pending(void) {
+    uint8_t p[DASH_TOTAL_SLOTS+1]={1};
+    portENTER_CRITICAL(&mux);
+    bool pending=fill_dirty;
+    if(pending){memcpy(p+1,fills,sizeof(fills));fill_dirty=false;}
+    portEXIT_CRITICAL(&mux);
+    if(!pending)return true;
+    nvs_handle_t h;bool ok=false;
+    if(nvs_open("dash_ui",NVS_READWRITE,&h)==ESP_OK){
+        ok=nvs_set_blob(h,"fill_v1",p,sizeof(p))==ESP_OK && nvs_commit(h)==ESP_OK;
+        nvs_close(h);
+    }
+    if(!ok){portENTER_CRITICAL(&mux);fill_dirty=true;portEXIT_CRITICAL(&mux);}
+    return ok;
+}
+/* LVGL clockwise fills left-to-right above the center, opposite below. */
+bool dash_fill_arc_reverse(dash_view_t view,unsigned position,uint8_t direction) {
+    bool lower=(view==DASH_VIEW_TWO && position==1)||(view==DASH_VIEW_THREE && position>0);
+    return lower != (direction==DASH_FILL_RIGHT);
 }

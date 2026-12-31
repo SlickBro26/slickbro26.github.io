@@ -40,6 +40,7 @@ static arc_widgets_t single, triple[3];
 static engine_runtime_t engine_runtime;
 static int applied_brightness=-1;
 static uint8_t last_placement[DASH_VIEW_COUNT][DASH_GAUGES_PER_PAGE];
+static uint8_t last_fill[DASH_VIEW_COUNT][DASH_GAUGES_PER_PAGE];
 static bool touch_down, touch_moved, tap_pending;
 static uint32_t press_ms, tap_ms;
 static lv_point_t press_point;
@@ -337,6 +338,7 @@ static void build_screen2(void)
         lv_obj_set_pos(bars[i], 78, y + 28);
         lv_obj_set_size(bars[i], 310, 13);
         lv_bar_set_range(bars[i], 0, 100);
+        lv_bar_set_mode(bars[i], LV_BAR_MODE_RANGE);
         lv_bar_set_value(bars[i], 0, LV_ANIM_OFF);
         lv_obj_set_style_bg_color(bars[i], lv_color_hex(0x26313D), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(bars[i], LV_OPA_COVER, LV_PART_MAIN);
@@ -934,11 +936,24 @@ static void render_active_gauges(void){
         }
         const char *unit=placement==UNIT_ORIGINAL?gauge_unit(&cfg):dash_display_unit(&cfg);
         int pct=gauge_percent(&cfg,value);
+        uint8_t fill=dash_fill_get(slot);
+        bool direction_changed=last_fill[view][i]!=fill;
+        last_fill[view][i]=fill;
         if(is_bar){
             set_fitted_text(bar_titles[i],prefs.title);
             set_fitted_text(bar_values[i],buf);set_fitted_text(bar_units[i],unit);
             lv_obj_set_style_bg_color(bars[i],color,LV_PART_INDICATOR);
-            if(pct!=bar_pct_cache[i]){bar_pct_cache[i]=pct;lv_bar_set_value(bars[i],pct,LV_ANIM_OFF);}
+            if(direction_changed || pct!=bar_pct_cache[i]){
+                bar_pct_cache[i]=pct;
+                /* Set the unconstrained endpoint first when changing direction. */
+                if(fill==DASH_FILL_RIGHT){
+                    lv_bar_set_value(bars[i],100,LV_ANIM_OFF);
+                    lv_bar_set_start_value(bars[i],100-pct,LV_ANIM_OFF);
+                }else{
+                    lv_bar_set_start_value(bars[i],0,LV_ANIM_OFF);
+                    lv_bar_set_value(bars[i],pct,LV_ANIM_OFF);
+                }
+            }
         }else{
             arc_widgets_t w=view==DASH_VIEW_TWO?
               (arc_widgets_t){i==0?rpm_arc:boost_arc,i==0?rpm_value:boost_value,slot_units[i],slot_titles[i]}:
@@ -946,6 +961,8 @@ static void render_active_gauges(void){
             set_fitted_text(w.value,buf);set_fitted_text(w.title,prefs.title);set_fitted_text(w.unit,unit);
             lv_obj_set_style_text_color(w.title,color,0);
             lv_obj_set_style_arc_color(w.arc,color,LV_PART_INDICATOR);
+            if(direction_changed)lv_arc_set_mode(w.arc,
+                dash_fill_arc_reverse(view,i,fill)?LV_ARC_MODE_REVERSE:LV_ARC_MODE_NORMAL);
             lv_arc_set_value(w.arc,pct);
         }
     }
@@ -1021,7 +1038,7 @@ esp_err_t dash_ui_create(void)
     splash_visible = true;
 
     dash_layout_get(&layout);active_screen=0;
-    memset(last_placement,255,sizeof(last_placement));memset(applied_fonts,255,sizeof(applied_fonts));
+    memset(last_placement,255,sizeof(last_placement));memset(last_fill,255,sizeof(last_fill));memset(applied_fonts,255,sizeof(applied_fonts));
     for (int i = 0; i < DASH_VIEW_COUNT; ++i) {
         screens[i] = lv_obj_create(NULL);
         style_screen(screens[i]);

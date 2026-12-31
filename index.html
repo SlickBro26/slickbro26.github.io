@@ -2,7 +2,7 @@
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MicroSquirt Dash Setup</title>
 <style>
-:root{font:16px system-ui,sans-serif;color-scheme:dark;color:#e7f1f7;background:#080d13;--muted:#93a4b5;--accent:#25c9e8;--line:#283746}*{box-sizing:border-box}body{max-width:660px;margin:auto;padding:18px 16px 96px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}h1{font-size:1.45rem;margin:0}h2{font-size:1.1rem;margin:0 0 10px}p{margin:8px 0 14px}small,.muted{color:var(--muted);font-size:.85rem}#status{color:var(--muted);min-height:1.4em;font-size:.85rem;margin-top:4px}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:#15212d;min-height:42px;padding:9px 11px;width:100%}button{cursor:pointer}button:disabled,fieldset:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--accent);color:#07121a;border-color:var(--accent);font-weight:650}header button{width:auto;min-width:108px}nav,.subnav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#101923;padding:5px;border-radius:11px;margin-bottom:15px}nav button,.subnav button{border:0;background:transparent;min-height:40px;padding:8px 3px;font-size:.92rem;color:var(--muted)}nav button.active,.subnav button.active{color:var(--accent);background:#263543;font-weight:600}.card{border:1px solid var(--line);border-radius:14px;background:#101923;padding:15px;margin:0 0 14px}label{display:block;color:#b8c7d4;font-size:.84rem;margin:11px 0}label input,label select{margin-top:6px;color:#edf5fa}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}input[type=checkbox]{width:auto;min-height:auto;accent-color:var(--accent);margin:0 5px 0 0}input[type=range]{padding:0;min-height:28px;accent-color:var(--accent)}input[type=color]{padding:4px;height:48px}.check{display:flex;align-items:center;gap:6px}.section{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}.caption{display:flex;justify-content:space-between;align-items:center;gap:10px}.caption span{color:var(--accent);font-size:.9rem}.preview{background:#080d13;border:1px solid var(--line);border-radius:12px;text-align:center;padding:12px 14px;margin-bottom:14px}.preview-value{font-size:1.9rem;font-weight:650;line-height:1.15}.preview-title{font-size:.85rem;color:var(--accent);margin:5px 0}.preview-bar{height:6px;border-radius:4px;background:#26313d;overflow:hidden}.preview-bar i{display:block;width:63%;height:100%;background:var(--accent)}.colorrow{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:10px}.dot{width:18px;height:18px;border-radius:5px;border:1px solid #ffffff30}.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.swatches button{padding:7px 3px;text-align:center;font-size:.73rem;overflow:hidden;white-space:nowrap}.swatches button.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.swatches i{height:25px;border-radius:5px;display:block;margin:0 4px 5px;border:1px solid #ffffff26}.sticky{position:fixed;bottom:0;left:0;right:0;background:#080d13ee;border-top:1px solid var(--line);padding:10px 16px max(10px,env(safe-area-inset-bottom));z-index:2}.actions{max-width:628px;margin:auto;display:grid;grid-template-columns:1fr 2fr;gap:10px}.actions small{grid-column:1/-1;min-height:1.1em;overflow-wrap:anywhere}.switches{display:grid;grid-template-columns:1fr 1fr;gap:8px}.switches button.active{border-color:var(--accent);color:var(--accent)}[hidden]{display:none!important}@media(max-width:350px){body{padding-inline:10px}.grid{grid-template-columns:1fr}.swatches{grid-template-columns:repeat(3,minmax(0,1fr))}}
+:root{font:16px system-ui,sans-serif;color-scheme:dark;color:#e7f1f7;background:#080d13;--muted:#93a4b5;--accent:#25c9e8;--line:#283746}*{box-sizing:border-box}body{max-width:660px;margin:auto;padding:18px 16px 96px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}h1{font-size:1.45rem;margin:0}h2{font-size:1.1rem;margin:0 0 10px}p{margin:8px 0 14px}small,.muted{color:var(--muted);font-size:.85rem}#status{color:var(--muted);min-height:1.4em;font-size:.85rem;margin-top:4px}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:#15212d;min-height:42px;padding:9px 11px;width:100%}button{cursor:pointer}button:disabled,fieldset:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--accent);color:#07121a;border-color:var(--accent);font-weight:650}header button{width:auto;min-width:108px}nav,.subnav{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#101923;padding:5px;border-radius:11px;margin-bottom:15px}nav button,.subnav button{border:0;background:transparent;min-height:40px;padding:8px 3px;font-size:.92rem;color:var(--muted)}nav button.active,.subnav button.active{color:var(--accent);background:#263543;font-weight:600}.card{border:1px solid var(--line);border-radius:14px;background:#101923;padding:15px;margin:0 0 14px}label{display:block;color:#b8c7d4;font-size:.84rem;margin:11px 0}label input,label select{margin-top:6px;color:#edf5fa}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}input[type=checkbox]{width:auto;min-height:auto;accent-color:var(--accent);margin:0 5px 0 0}input[type=range]{padding:0;min-height:28px;accent-color:var(--accent)}input[type=color]{padding:4px;height:48px}.check{display:flex;align-items:center;gap:6px}.section{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}.caption{display:flex;justify-content:space-between;align-items:center;gap:10px}.caption span{color:var(--accent);font-size:.9rem}.preview{background:#080d13;border:1px solid var(--line);border-radius:12px;text-align:center;padding:12px 14px;margin-bottom:14px}.preview svg{display:block;width:100%;max-width:320px;height:auto;margin:0 auto 8px;overflow:visible}.preview svg.bar{max-width:460px}.preview svg text{font-family:system-ui,sans-serif;dominant-baseline:middle}.preview svg #previewValue{font-weight:650;fill:#e7f1f7}.preview svg #previewUnit{fill:#93a4b5}.colorrow{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:10px}.dot{width:18px;height:18px;border-radius:5px;border:1px solid #ffffff30}.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.swatches button{padding:7px 3px;text-align:center;font-size:.73rem;overflow:hidden;white-space:nowrap}.swatches button.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.swatches i{height:25px;border-radius:5px;display:block;margin:0 4px 5px;border:1px solid #ffffff26}.sticky{position:fixed;bottom:0;left:0;right:0;background:#080d13ee;border-top:1px solid var(--line);padding:10px 16px max(10px,env(safe-area-inset-bottom));z-index:2}.actions{max-width:628px;margin:auto;display:grid;grid-template-columns:1fr 2fr;gap:10px}.actions small{grid-column:1/-1;min-height:1.1em;overflow-wrap:anywhere}.switches{display:grid;grid-template-columns:1fr 1fr;gap:8px}.switches button.active{border-color:var(--accent);color:var(--accent)}[hidden]{display:none!important}@media(max-width:350px){body{padding-inline:10px}.grid{grid-template-columns:1fr}.swatches{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style></head>
 <body>
 <header><div><h1>MicroSquirt Dash</h1><div id="status" role="status">Disconnected</div></div><button id="connect" class="primary">Connect</button></header>
@@ -12,10 +12,18 @@
 <div class="card"><label style="margin:0">Gauge position<select id="slot"></select></label></div>
 <div class="subnav" id="gaugeTabs"><button data-sub="layout" class="active">Layout</button><button data-sub="colors">Colors</button><button data-sub="alarms">Alarms</button></div>
 <div id="layout">
-<div class="preview" aria-label="Illustrative gauge preview"><div id="previewTitle" class="preview-title">RPM</div><div id="previewValue" class="preview-value">3500</div><div id="previewUnit" class="muted"></div><div class="preview-bar"><i id="previewFill"></i></div><small>Layout preview · not live data</small></div>
+<div class="preview" aria-label="Selected gauge preview">
+<svg id="previewSvg" viewBox="0 0 466 466" role="img" aria-label="Selected gauge geometry and reading">
+<circle id="previewFace" cx="233" cy="233" r="232" fill="#080d13" stroke="#283746"/>
+<path id="previewTrack" fill="none" stroke="#26313d" stroke-linecap="round"/>
+<path id="previewFill" fill="none" stroke-linecap="butt"/>
+<rect id="previewBarTrack" rx="6.5" fill="#26313d"/><rect id="previewBarFill" rx="6.5"/>
+<text id="previewTitle"/><text id="previewValue"/><text id="previewUnit"/>
+</svg><small id="previewStatus">Connect to capture CAN readings</small></div>
 <div class="card"><h2>Channel & readout</h2>
 <label>ECU channel<select id="channel"></select></label><label>Custom gauge name<input id="gaugeName" maxlength="15" placeholder="Use channel name"></label>
 <div class="grid"><label id="unitRow">Units<select id="unit"></select></label><label>Unit position<select id="placement"><option value="0">Original layout</option><option value="1">Hidden</option><option value="2">Below value</option><option value="3">Beside value</option></select></label><label>Decimal precision<select id="precision"><option value="255">Automatic</option><option value="0">0 decimals</option><option value="1">1 decimal</option><option value="2">2 decimals</option><option value="3">3 decimals</option></select></label></div>
+<label id="fillDirectionRow" hidden>Fill direction<select id="fillDirection"><option value="0">Left to right</option><option value="1">Right to left</option></select></label>
 <div class="section"><h2>Display range</h2><div class="grid"><label>Minimum<input id="num0" type="number" step="any"></label><label>Maximum<input id="num1" type="number" step="any"></label></div></div>
 <div class="section"><div class="caption"><h2>Smoothing</h2><span id="smoothText">0%</span></div><input id="smoothing" type="range" min="0" max="95" step="5" value="0"><small>Higher = slower, steadier gauge readings. Alarms always use raw readings.</small></div></div>
 </div>
@@ -23,9 +31,11 @@
 <div id="alarms" hidden><div class="card"><h2>Alarm limits</h2><div class="switches" id="alarmTabs"><button data-side="0" class="active">Low</button><button data-side="1">High</button></div>
 <div id="alarmFields"></div><small>Conditional alarms affect this display only, never ECU protection or outputs.</small></div></div>
 </section>
-<section id="display" hidden><div class="subnav" id="displayTabs" style="grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"><button data-sub="brightness" class="active">Brightness</button><button data-sub="fonts">Fonts</button><button data-sub="palette">Palette</button><button id="securityTab" data-sub="security" hidden>Security</button></div>
-<div id="brightness" class="card"><h2>Day / night</h2><label>Day brightness <span id="dayText"></span><input id="day" type="range" min="1" max="100" value="100"></label><label>Night brightness <span id="nightText"></span><input id="night" type="range" min="1" max="100" value="25"></label><label>Active profile<select id="activeProfile"><option value="0">Day</option><option value="1">Night</option></select></label><small>Double-tap anywhere on either gauge page to switch profiles. Refresh here to read the current profile from the dash.</small></div>
-<div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label>Page 1 · Arc gauges<select id="font0"></select></label><label>Page 2 · Bar gauges<select id="font1"></select></label><label>Page 3 · Remote I/O<select id="font2"></select></label><label>Page 4 · Config<select id="font3"></select></label></div><small>Large fonts fit within the existing layout.</small></div>
+<section id="display" hidden><div class="subnav" id="displayTabs" style="grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"><button data-sub="brightness" class="active">Brightness</button><button id="pagesTab" data-sub="pages" hidden>Pages</button><button data-sub="fonts">Fonts</button><button data-sub="palette">Palette</button><button id="securityTab" data-sub="security" hidden>Security</button></div>
+<div id="brightness" class="card"><h2>Day / night</h2><label>Day brightness <span id="dayText"></span><input id="day" type="range" min="1" max="100" value="100"></label><label>Night brightness <span id="nightText"></span><input id="night" type="range" min="1" max="100" value="25"></label><label>Active profile<select id="activeProfile"><option value="0">Day</option><option value="1">Night</option></select></label><small>Double-tap anywhere on any gauge page to switch profiles. Refresh here to read the current profile from the dash.</small></div>
+<div id="pages" class="card" hidden><h2>Gauge pages</h2>
+<label>Number of gauge pages<select id="pageCount"></select></label>
+<div id="pageRows"></div><small>Remote I/O and Configuration always follow the gauge pages. Hidden gauges and pages keep their settings.</small></div><div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label id="fontRow0">Gauge page 1<select id="font0"></select></label><label id="fontRow1">Gauge page 2<select id="font1"></select></label><label id="extraFontRow0" hidden>Gauge page 3<select id="extraFont0"></select></label><label id="extraFontRow1" hidden>Gauge page 4<select id="extraFont1"></select></label><label id="extraFontRow2" hidden>Gauge page 5<select id="extraFont2"></select></label><label id="extraFontRow3" hidden>Gauge page 6<select id="extraFont3"></select></label><label>Remote I/O<select id="font2"></select></label><label>Configuration<select id="font3"></select></label></div><small>Large fonts fit within the existing layout.</small></div>
 <div id="palette" class="card" hidden><div class="caption"><h2>RGB presets</h2><span id="paletteCount">8 / 16</span></div><div id="swatches" class="swatches"></div><div class="section"><label>Preset name<input id="paletteName" maxlength="15"></label><div class="grid"><label>RGB color<input id="paletteColor" type="color"></label><label>Hex value<input id="paletteHex" maxlength="7" placeholder="#25C9E8"></label></div><small>Editing a shared preset updates every gauge using that color. The first eight start with the original colors.</small><button id="paletteAdd" style="margin-top:12px">+ Add preset</button></div></div><div id="security" class="card" hidden><h2>Wi-Fi OTA password</h2>
 <label>Device password<input id="otaPassword" type="password" minlength="12" maxlength="63" autocomplete="off" spellcheck="false"></label>
 <label class="check"><input id="showPassword" type="checkbox">Show password</label>
@@ -35,7 +45,7 @@
 <div id="canSensors" class="card" hidden><h2>Custom CAN mapping</h2><label>Sensor<select id="customSlot"></select></label><label class="check"><input id="customEnable" type="checkbox">Enable sensor mapping</label><div id="mappingOptions"><div class="grid"><label>CAN ID (decimal)<input id="customId" type="number" min="0" max="2047" step="1"></label><label>Byte offset<input id="customOffset" type="number" min="0" max="7" step="1"></label><label>Field width<select id="customWidth"><option value="1">1 byte</option><option value="2">2 bytes</option><option value="4">4 bytes</option></select></label><label>Byte order<select id="customEndian"><option value="0">Big endian</option><option value="1">Little endian</option></select></label></div><label class="check"><input id="customSigned" type="checkbox">Signed integer</label><div class="grid"><label>Multiplier<input id="customScale" type="number" step="any"></label><label>Additive offset<input id="customAdd" type="number" step="any"></label></div><small>Raw × multiplier + offset. Standard 11-bit CAN; native units PSI, °F or V for named inputs.</small></div></div>
 <div id="engine" class="card" hidden><h2>Injector duty calculation</h2><label>Injection pulses per 720° crank cycle, per bank<input id="injEvents" type="number" min="0" max="24" step="1" value="0"></label><small>Use the actual events per injector bank. 0 leaves duty unavailable. Does not change ECU tuning.</small></div></section>
 </main>
-<footer class="sticky"><div class="actions"><small id="message" role="status">RC2: open the dash configuration page, then connect and enter the displayed pairing code.</small><button id="reload" disabled>Reload</button><button id="save" class="primary" disabled>Save gauge</button></div></footer>
+<footer class="sticky"><div class="actions"><small id="message" role="status">Open the dash configuration page, then connect and enter the displayed pairing code.</small><button id="reload" disabled>Reload</button><button id="save" class="primary" disabled>Save gauge</button></div></footer>
 <script>
 'use strict';
 const uuid=n=>'a10000'+n+'-8e2a-309e-434e-675b813a2091';
@@ -44,6 +54,56 @@ const channelMeta=[["RPM", 0.0, 7000.0], ["PSI", -15.0, 30.0], ["F", 100.0, 240.
 const channelSteps=[100.0, 1.0, 5.0, 5.0, 0.1, 5.0, 0.1, 5.0, 1.0, 5.0, 5.0, 10.0, 0.1, 0.1, 1.0, 0.1, 0.5, 0.5, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 5.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 10.0, 100.0, 5.0, 5.0, 1.0, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 5.0, 10.0, 10.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1.0, 10.0, 10.0, 10.0, 10.0, 100.0, 1.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 1.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 10.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 5.0];
 const el=id=>document.getElementById(id), val=id=>Number(el(id).value), set=(id,v)=>{el(id).value=v}, msg=s=>el('message').textContent=s;
 const slots=['Top half-moon','Bottom half-moon','Bar 1','Bar 2','Bar 3','Bar 4'];
+const pageLayouts=['1 · Full arc','2 · Mirrored arcs','3 · Shared perimeter arcs','4 · Four bars'];
+const positions=[['Full arc'],['Top arc','Bottom arc'],['Top arc','Lower left','Lower right'],['Bar 1','Bar 2','Bar 3','Bar 4']];
+const defaultLayout=()=>Uint8Array.of(1,2,2,4,2,2,2,2,1,1,1,1);
+let layoutRecord=null;
+let snapshotValues=null;
+function slotId(page,position){return page===0?(position<2?position:position+4):page===1?position+2:page*4+position}
+function visibleSlots(record){
+ if(!record)return slots.map((label,id)=>({id,label,bars:id>=2,layout:id>=2?4:2,position:id>=2?id-2:id}));
+ const list=[];for(let p=0;p<record[1];p++)for(let g=0;g<record[p+2];g++)
+  list.push({id:slotId(p,g),label:'Page '+(p+1)+' · '+positions[record[p+2]-1][g],bars:record[p+2]===4,layout:record[p+2],position:g});
+ return list;
+}
+function previewSlot(){return visibleSlots(layoutRecord).find(v=>v.id===selectedSlot)||{layout:2,position:0,bars:false}}
+function validLayout(b){
+ return b.length===12&&b[0]===1&&b[1]>=1&&b[1]<=6&&b.slice(2,8).every(n=>n>=1&&n<=4)&&b.slice(8).every(n=>n<=3);
+}
+async function readLayout(){const b=bytes(await chars.pageLayout.readValue());if(!validLayout(b))throw Error('Invalid page layout record');return b;}
+function updatePageRows(){const n=val('pageCount');for(let i=0;i<6;i++)el('pageRow'+i).hidden=i>=n;}
+function renderPages(b){set('pageCount',b[1]);for(let i=0;i<6;i++)set('pageLayout'+i,b[i+2]);updatePageRows();}
+function renderFontRows(b){
+ const n=b?b[1]:2;
+ el('fontRow1').hidden=n<2;
+ for(let i=0;i<4;i++){el('extraFontRow'+i).hidden=!b||i+2>=n;set('extraFont'+i,b?b[8+i]:1)}
+}
+async function applyLayoutRecord(b,loadSelection=true){
+ const choices=visibleSlots(b);const old=selectedSlot;
+ const keep=choices.some(v=>v.id===old);
+ if(!keep && loadedGauge && loadSelection)drafts.set(old,captureGauge());
+ layoutRecord=b;
+ el('slot').replaceChildren(...choices.map(v=>new Option(v.label,v.id)));
+ selectedSlot=keep?old:choices[0].id;set('slot',selectedSlot);
+ if(!keep)loadedGauge=false;
+ if(loadSelection&&!keep){
+  if(drafts.has(selectedSlot)){restoreGauge(drafts.get(selectedSlot));loadedGauge=connected;}
+  else if(connected)await loadGauge();
+  else renderGauge(defaultGauge(selectedSlot));
+ }else if(loadedGauge)preview();
+}
+async function loadPages(loadSelection=true){
+ if(!chars.pageLayout)throw Error('V6.4 firmware required');
+ const b=await readLayout();await applyLayoutRecord(b,loadSelection);renderPages(b);renderFontRows(b);
+}
+async function savePages(){
+ if(!chars.pageLayout)throw Error('V6.4 firmware required');
+ const b=await readLayout();b[1]=integer('pageCount',1,6);
+ for(let i=0;i<6;i++)b[2+i]=integer('pageLayout'+i,1,4);
+ await chars.pageLayout.writeValueWithResponse(b);
+ await loadPages();
+}
+
 const customNames=['Oil pressure (PSI)','Fuel pressure (PSI)','Oil temperature (F)','Methanol pressure (PSI)','Sensor ADC 1 (V)','Sensor ADC 2 (V)','Sensor ADC 3 (V)','Sensor ADC 4 (V)','Custom 1','Custom 2','Custom 3','Custom 4'];
 const colorStates=['Normal','Warning low','Danger low','Warning high','Danger high'];
 const initialPalette=[['Cyan','#25c9e8'],['Orange','#ff9b42'],['Green','#43d18b'],['Red','#f05252'],['White','#f2f6fa'],['Blue','#4285f4'],['Yellow','#f5d45d'],['Gray','#8795a4']];
@@ -68,25 +128,88 @@ function symbol(u){return ({F:'°F',C:'°C',deg:'°'})[u]||u}
 function convert(v,ch,toAlt){const u=channelMeta[ch][0];if(u==='F')return toAlt?(v-32)*5/9:v*9/5+32;if(u==='PSI')return toAlt?v*6.894757293:v/6.894757293;if(u==='kPa')return toAlt?v/6.894757293:v*6.894757293;return v}
 function rounded(n){return Number(n.toPrecision(8))}
 function unitOptions(ch,alt){const u=unitFor(ch),other=unitFor(ch,1);options('unit',u===other?[symbol(u)||'None']:[symbol(u),symbol(other)]);el('unitRow').hidden=u===other;set('unit',alt);editChannel=ch;editUnit=alt}
-function defaultGauge(slot,ch=slot){const b=new Uint8Array(34);b.set([2,slot,ch,...colorDefaults,0,0]);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>view(b).setFloat32(10+4*i,v,true));const g=pf(0,slot);g[4]=255;return {base:b,extra:g,alarm:[pf(1,slot*2),pf(1,slot*2+1)],alias:''}}
+function defaultGauge(slot,ch=slot){const b=new Uint8Array(34);b.set([2,slot,ch,...colorDefaults,0,0]);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>view(b).setFloat32(10+4*i,v,true));const g=pf(0,slot);g[4]=255;return {base:b,extra:g,alarm:[pf(1,slot*2),pf(1,slot*2+1)],alias:'',fill:0}}
 function drawColorOptions(){for(let i=0;i<5;i++){const x=el('color'+i),v=x.value;options('color'+i,palette.map(p=>p.name));x.value=Number(v)<palette.length?v:0}updateColors()}
 function updateColors(){for(let i=0;i<5;i++){const c=palette[val('color'+i)];el('dot'+i).style.background=c?.hex||'#8795a4'}preview()}
-function preview(){const ch=val('channel');if(!channelMeta[ch])return;let min=val('num0'),max=val('num1'),p=val('precision');const u=unitFor(ch,val('unit'));if(p===255)p=(['F','PSI','kPa'].includes(unitFor(ch))?u==='PSI':channelSteps[ch]<1)?1:0;let n=Number.isFinite(min+max)?(min+(max-min)*.63).toFixed(p):'--';const mode=val('placement'),beside=mode===3||(mode===0&&selectedSlot>=2),separate=mode===2||(mode===0&&selectedSlot<2),ut=symbol(u);el('previewTitle').textContent=el('gaugeName').value||gauge?.alias||names[ch];el('previewValue').textContent=n+(beside&&ut?(['%','°','°F','°C'].includes(ut)?'':' ')+ut:'');el('previewUnit').textContent=separate?ut:'';el('previewFill').style.background=palette[val('color0')]?.hex||'#25c9e8';el('previewTitle').style.color=el('previewFill').style.background;el('smoothText').textContent=val('smoothing')+'%'}
+// Angles are the firmware templates' LVGL clockwise angles (0 = right).
+// All arc centers share the display center; centerline radius = (420 - width)/2.
+const arcGeometry={
+ 1:[{start:145,sweep:250,width:14,leftReverse:false,title:[233,154,20],value:[233,217,36],unit:[233,273,20]}],
+ 2:[{start:205,sweep:130,width:10,leftReverse:false,title:[233,199,16],value:[233,133,28],unit:[233,163,14]},
+    {start:25,sweep:130,width:10,leftReverse:true,title:[233,251,16],value:[233,307,28],unit:[233,275,14]}],
+ 3:[{start:190,sweep:160,width:10,leftReverse:false,title:[233,181,16],value:[233,121,28],unit:[233,154,14]},
+    {start:100,sweep:70,width:10,leftReverse:true,title:[138,267,14],value:[138,299,28],unit:[138,331,14]},
+    {start:10,sweep:70,width:10,leftReverse:true,title:[328,267,14],value:[328,299,28],unit:[328,331,14]}]
+};
+function svgAttrs(id,attrs){const e=el(id);for(const [key,value] of Object.entries(attrs))e.setAttribute(key,String(value))}
+function arcPath(start,sweep,r){
+ if(!sweep)return '';
+ const point=a=>[233+r*Math.cos(a*Math.PI/180),233+r*Math.sin(a*Math.PI/180)].map(n=>n.toFixed(4)).join(' ');
+ return 'M '+point(start)+' A '+r+' '+r+' 0 '+(Math.abs(sweep)>180?1:0)+' '+(sweep>0?1:0)+' '+point(start+sweep);
+}
+function textAt(id,coords,anchor='middle'){svgAttrs(id,{x:coords[0],y:coords[1],'font-size':coords[2],'text-anchor':anchor})}
+function preview(){
+ const ch=val('channel');if(!channelMeta[ch])return;
+ const min=val('num0'),max=val('num1'),alt=val('unit'),u=unitFor(ch,alt),slot=previewSlot(),bar=slot.bars,mode=val('placement');
+ let p=val('precision');if(p===255)p=(['F','PSI','kPa'].includes(unitFor(ch))?u==='PSI':channelSteps[ch]<1)?1:0;
+ if(![0,1,2,3].includes(p))p=0;
+ const raw=snapshotValues?.[ch],reading=Number.isFinite(raw)?(alt?convert(raw,ch,true):raw):NaN;
+ const available=Number.isFinite(reading),validRange=el('num0').value.trim()!==''&&el('num1').value.trim()!==''&&Number.isFinite(min+max)&&max>min;
+ const pct=available&&validRange?Math.trunc(Math.max(0,Math.min(100,100*(reading-min)/(max-min)))):0;
+ const uText=mode===0?u:symbol(u),separate=mode===2||(mode===0&&!bar);
+ const suffix=available&&uText?(mode===0&&bar?' '+uText:mode===3?(['%','°','°F','°C'].includes(uText)?'':' ')+uText:''):'';
+ const color=available?(palette[val('color0')]?.hex||'#25c9e8'):'#8795a4';
+ const right=val('fillDirection')===1;
+ el('previewTitle').textContent=el('gaugeName').value||gauge?.alias||names[ch];
+ el('previewValue').textContent=(available?reading.toFixed(p):'--')+suffix;
+ el('previewUnit').textContent=separate?uText:'';
+ el('previewStatus').textContent=snapshotValues?(available?'CAN snapshot at connection · not live':'No fresh CAN value at connection'):connected?'CAN snapshot unavailable on this firmware':'Connect to capture CAN readings';
+ el('previewSvg').classList.toggle('bar',bar);
+ svgAttrs('previewSvg',{viewBox:bar?'54 0 358 72':'0 0 466 466'});
+ for(const id of ['previewFace','previewTrack','previewFill'])el(id).style.display=bar?'none':'';
+ for(const id of ['previewBarTrack','previewBarFill'])el(id).style.display=bar?'':'none';
+ if(bar){
+  textAt('previewTitle',[68,15,14],'start');textAt('previewValue',[395,separate?8:15,separate?20:24],'end');textAt('previewUnit',[395,29,14],'end');
+  svgAttrs('previewTitle',{fill:'#93a4b5'});
+  svgAttrs('previewBarTrack',{x:78,y:42,width:310,height:13});
+  const width=310*pct/100;svgAttrs('previewBarFill',{x:right?388-width:78,y:42,width,height:13,fill:color});
+ }else{
+  const a=arcGeometry[slot.layout][slot.position],r=(420-a.width)/2,reverse=a.leftReverse!==right;
+  textAt('previewTitle',a.title);textAt('previewValue',a.value);textAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,339,14]:a.unit);
+  svgAttrs('previewTitle',{fill:color});
+  svgAttrs('previewTrack',{d:arcPath(a.start,a.sweep,r),'stroke-width':a.width});
+  svgAttrs('previewFill',{d:arcPath(reverse?a.start+a.sweep:a.start,(reverse?-1:1)*a.sweep*pct/100,r),'stroke-width':a.width,stroke:color});
+ }
+ el('smoothText').textContent=val('smoothing')+'%';
+}
+async function loadCanSnapshot(){
+ snapshotValues=null;
+ if(!chars.snapshot)return;
+ const values=[];
+ for(let block=0;block<Math.ceil(names.length/48);block++){
+  await chars.snapshot.writeValueWithResponse(Uint8Array.of(block));
+  const b=bytes(await chars.snapshot.readValue()),count=Math.min(48,names.length-block*48);
+  if(b.length!==3+4*count||b[0]!==1||b[1]!==block||b[2]!==count)throw Error('Invalid CAN snapshot record');
+  for(let i=0;i<count;i++){const x=view(b).getFloat32(3+4*i,true);values.push(Number.isFinite(x)?x:null)}
+ }
+ snapshotValues=values;
+}
 function alarmVisibility(i){const enabled=el('enabled'+i).checked;el('alarmBody'+i).hidden=!enabled;const n=val('count'+i);el('joinRow'+i).hidden=n!==2;for(let j=0;j<2;j++){el('cond'+i+j).hidden=j>=n;el('condUnit'+i+j).textContent=symbol(unitFor(val('condCh'+i+j)))||'raw'}}
-function renderGauge(g){gauge=g;const b=g.base,e=g.extra;set('channel',b[2]);unitOptions(b[2],b[9]);drawColorOptions();for(let i=0;i<5;i++)set('color'+i,b[3+i]<palette.length?b[3+i]:7);for(let i=0;i<6;i++)set('num'+i,rounded(view(b).getFloat32(10+4*i,true)));set('smoothing',e[3]);set('precision',e[4]);set('placement',e[5]);set('gaugeName',readName(e,6));for(let i=0;i<2;i++){const a=g.alarm[i];el('enabled'+i).checked=!!(b[8]&(1<<i));set('count'+i,a[3]);set('join'+i,a[4]);set('delay'+i,view(a).getUint16(5,true)/10);set('grace'+i,view(a).getUint16(7,true)/10);set('hyst'+i,rounded(view(a).getFloat32(9,true)));for(let j=0;j<2;j++){set('condCh'+i+j,a[13+6*j]);set('condOp'+i+j,a[14+6*j]);set('condVal'+i+j,rounded(view(a).getFloat32(15+6*j,true)))}alarmVisibility(i)}updateColors()}
+function renderGauge(g){gauge=g;const b=g.base,e=g.extra;set('channel',b[2]);unitOptions(b[2],b[9]);drawColorOptions();for(let i=0;i<5;i++)set('color'+i,b[3+i]<palette.length?b[3+i]:7);for(let i=0;i<6;i++)set('num'+i,rounded(view(b).getFloat32(10+4*i,true)));set('smoothing',e[3]);set('precision',e[4]);set('placement',e[5]);set('fillDirection',g.fill??0);set('gaugeName',readName(e,6));for(let i=0;i<2;i++){const a=g.alarm[i];el('enabled'+i).checked=!!(b[8]&(1<<i));set('count'+i,a[3]);set('join'+i,a[4]);set('delay'+i,view(a).getUint16(5,true)/10);set('grace'+i,view(a).getUint16(7,true)/10);set('hyst'+i,rounded(view(a).getFloat32(9,true)));for(let j=0;j<2;j++){set('condCh'+i+j,a[13+6*j]);set('condOp'+i+j,a[14+6*j]);set('condVal'+i+j,rounded(view(a).getFloat32(15+6*j,true)))}alarmVisibility(i)}updateColors()}
 function captureGauge(){// Keep even temporarily invalid input while changing positions.
- const ids=['channel','unit','gaugeName','placement','precision','smoothing',...Array.from({length:6},(_,i)=>'num'+i),...Array.from({length:5},(_,i)=>'color'+i)];
+ const ids=['channel','unit','gaugeName','placement','precision','smoothing','fillDirection',...Array.from({length:6},(_,i)=>'num'+i),...Array.from({length:5},(_,i)=>'color'+i)];
  for(let i=0;i<2;i++){ids.push('enabled'+i,'count'+i,'join'+i,'delay'+i,'grace'+i,'hyst'+i);for(let j=0;j<2;j++)ids.push('condCh'+i+j,'condOp'+i+j,'condVal'+i+j)}
  return {g:gauge,values:ids.map(id=>[id,el(id).type==='checkbox'?el(id).checked:el(id).value])}}
 function restoreGauge(d){renderGauge(d.g);const ch=d.values.find(([id])=>id==='channel')[1],u=d.values.find(([id])=>id==='unit')[1];unitOptions(Number(ch),Number(u));d.values.forEach(([id,v])=>{if(el(id).type==='checkbox')el(id).checked=v;else set(id,v)});if(aliasCache.has(Number(ch)))gauge.alias=aliasCache.get(Number(ch));for(let i=0;i<2;i++)alarmVisibility(i);updateColors()}
-function packGauge(){const b=new Uint8Array(34);b.set([2,selectedSlot,integer('channel',0,names.length-1),...Array.from({length:5},(_,i)=>integer('color'+i,0,paletteSavedCount-1)),(el('enabled0').checked?1:0)|(el('enabled1').checked?2:0),integer('unit',0,1)]);const f=Array.from({length:6},(_,i)=>num('num'+i));if(f[0]>=f[1]||f[3]>f[2]||f[4]>f[5])throw Error('Check display range and alarm threshold ordering');f.forEach((x,i)=>view(b).setFloat32(10+4*i,x,true));const g=pf(0,selectedSlot);g[3]=integer('smoothing',0,95);g[4]=val('precision');g[5]=integer('placement',0,3);if(g[3]%5||![0,1,2,3,255].includes(g[4]))throw Error('Invalid readout settings');g.set(nameBytes(el('gaugeName').value),6);const alarm=[0,1].map(i=>{const a=pf(1,selectedSlot*2+i);a[3]=integer('count'+i,0,2);a[4]=integer('join'+i,0,1);view(a).setUint16(5,Math.round(num('delay'+i,0,600)*10),true);view(a).setUint16(7,Math.round(num('grace'+i,0,600)*10),true);view(a).setFloat32(9,num('hyst'+i,0,1e6),true);for(let j=0;j<2;j++){a[13+6*j]=integer('condCh'+i+j,0,names.length-1);a[14+6*j]=integer('condOp'+i+j,0,5);view(a).setFloat32(15+6*j,num('condVal'+i+j),true)}return a});return {base:b,extra:g,alarm}}
+function packGauge(){const b=new Uint8Array(34);b.set([2,selectedSlot,integer('channel',0,names.length-1),...Array.from({length:5},(_,i)=>integer('color'+i,0,paletteSavedCount-1)),(el('enabled0').checked?1:0)|(el('enabled1').checked?2:0),integer('unit',0,1)]);const f=Array.from({length:6},(_,i)=>num('num'+i));if(f[0]>=f[1]||f[3]>f[2]||f[4]>f[5])throw Error('Check display range and alarm threshold ordering');f.forEach((x,i)=>view(b).setFloat32(10+4*i,x,true));const g=pf(0,selectedSlot);g[3]=integer('smoothing',0,95);g[4]=val('precision');g[5]=integer('placement',0,3);if(g[3]%5||![0,1,2,3,255].includes(g[4]))throw Error('Invalid readout settings');g.set(nameBytes(el('gaugeName').value),6);const alarm=[0,1].map(i=>{const a=pf(1,selectedSlot*2+i);a[3]=integer('count'+i,0,2);a[4]=integer('join'+i,0,1);view(a).setUint16(5,Math.round(num('delay'+i,0,600)*10),true);view(a).setUint16(7,Math.round(num('grace'+i,0,600)*10),true);view(a).setFloat32(9,num('hyst'+i,0,1e6),true);for(let j=0;j<2;j++){a[13+6*j]=integer('condCh'+i+j,0,names.length-1);a[14+6*j]=integer('condOp'+i+j,0,5);view(a).setFloat32(15+6*j,num('condVal'+i+j),true)}return a});return {base:b,extra:g,alarm,fill:integer('fillDirection',0,1)}}
 async function readPref(kind,index){await chars.prefs.writeValueWithResponse(Uint8Array.of(kind,index));const b=bytes(await chars.prefs.readValue());if(b.length!==sizes[kind]||b[0]!==1||b[1]!==kind||b[2]!==index)throw Error('Unexpected preference record');return b}
 async function writePref(b){await chars.prefs.writeValueWithResponse(b.slice(1,3));await chars.prefs.writeValueWithResponse(b)}
 async function readAlias(ch){const b=await readPref(2,ch);const name=readName(b,3);aliasCache.set(ch,name);return name}
-async function loadGauge(){await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));const b=bytes(await chars.data.readValue());if(b.length!==34||b[0]!==2||b[1]!==selectedSlot)throw Error('Unexpected gauge record');const extra=await readPref(0,selectedSlot),a0=await readPref(1,selectedSlot*2),a1=await readPref(1,selectedSlot*2+1),alias=await readAlias(b[2]);renderGauge({base:b,extra,alarm:[a0,a1],alias});loadedGauge=true}
+async function loadGauge(){await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));const b=bytes(await chars.data.readValue());if(b.length!==34||b[0]!==2||b[1]!==selectedSlot)throw Error('Unexpected gauge record');const extra=await readPref(0,selectedSlot),a0=await readPref(1,selectedSlot*2),a1=await readPref(1,selectedSlot*2+1),alias=await readAlias(b[2]);let fill=0;if(chars.fill){const f=bytes(await chars.fill.readValue());if(f.length!==3||f[0]!==1||f[1]!==selectedSlot||f[2]>1)throw Error('Unexpected fill direction record');fill=f[2]}renderGauge({base:b,extra,alarm:[a0,a1],alias,fill});loadedGauge=true}
 async function saveGauge(){if(!loadedGauge)throw Error('Reload gauge first');const g=packGauge();
  if(chars.bundle){const b=new Uint8Array(106);b.set(g.base);b.set(g.extra,34);b.set(g.alarm[0],56);b.set(g.alarm[1],81);await chars.bundle.writeValueWithResponse(b)}
  else{try{await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));await chars.data.writeValueWithResponse(g.base);await writePref(g.extra);await writePref(g.alarm[0]);await writePref(g.alarm[1])}catch(e){throw Error('Legacy gauge save may be partial. Reload or retry: '+e.message)}}
+ if(chars.fill){try{await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));await chars.fill.writeValueWithResponse(Uint8Array.of(1,selectedSlot,g.fill))}catch(e){throw Error('Gauge saved but fill direction not confirmed. Reload or retry: '+e.message)}}
  drafts.delete(selectedSlot);await loadGauge()}
 function paletteHex(b){return '#'+Array.from(b.slice(3,6),n=>n.toString(16).padStart(2,'0')).join('')}
 function renderPalette(){const area=el('swatches');area.replaceChildren();palette.forEach((p,i)=>{const btn=document.createElement('button');btn.className=i===selectedPalette?'selected':'';const sw=document.createElement('i');sw.style.background=p.hex;btn.append(sw,document.createTextNode(p.name));btn.onclick=()=>{capturePalette();selectedPalette=i;renderPalette()};area.append(btn)});const p=paletteDraft.get(selectedPalette)||palette[selectedPalette];set('paletteName',p.name);set('paletteColor',p.hex);set('paletteHex',p.hex);el('paletteCount').textContent=palette.length+' / 16';el('paletteAdd').disabled=palette.length>=16;drawColorOptions()}
@@ -96,8 +219,15 @@ async function savePalette(){capturePalette();const i=selectedPalette,p=paletteD
 async function loadBrightness(){const b=await readPref(4,0);set('day',b[3]);set('night',b[4]);set('activeProfile',b[5]);brightnessText()}
 async function saveBrightness(){const b=pf(4,0);b.set([integer('day',1,100),integer('night',1,100),integer('activeProfile',0,1)],3);await writePref(b);await loadBrightness()}
 function brightnessText(){el('dayText').textContent=val('day')+'%';el('nightText').textContent=val('night')+'%'}
-async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1])}
-async function saveFonts(){await chars.fonts.writeValueWithResponse(Uint8Array.of(1,...Array.from({length:4},(_,i)=>integer('font'+i,0,3))));await loadFonts()}
+async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1]);renderFontRows(chars.pageLayout?await readLayout():null)}
+async function saveFonts(){
+ const legacy=Uint8Array.of(1,...Array.from({length:4},(_,i)=>integer('font'+i,0,3)));
+ const b=chars.pageLayout?await readLayout():null;
+ if(b)for(let i=0;i<4;i++)if(i+2<b[1])b[8+i]=integer('extraFont'+i,0,3);
+ await chars.fonts.writeValueWithResponse(legacy);
+ if(b){try{await chars.pageLayout.writeValueWithResponse(b)}catch(e){throw Error('Page 1, 2, I/O and config font changes received; extra-page font save may be incomplete. Reload or retry: '+e.message)}}
+ await loadFonts();
+}
 async function loadAlias(){set('aliasName',await readAlias(selectedAlias));loadedAlias=true}
 async function saveAlias(){if(!loadedAlias)throw Error('Reload channel first');const b=pf(2,selectedAlias);b.set(nameBytes(el('aliasName').value),3);await writePref(b);await loadAlias();if(gauge && val('channel')===selectedAlias){gauge.alias=aliasCache.get(selectedAlias);preview()}}
 function mappingVisibility(){el('mappingOptions').hidden=!el('customEnable').checked}
@@ -116,31 +246,37 @@ async function waitForSaved(){
   if(b[0]===2)msg('Storage write failed; dash is retrying. Keep power on.');await new Promise(r=>setTimeout(r,250))}
  throw Error('Settings received but flash save not confirmed. Keep power on and retry.');
 }
-const tasks={security:[loadSecurity,saveSecurity,'password'],layout:[loadGauge,saveGauge,'gauge'],colors:[loadGauge,saveGauge,'gauge'],alarms:[loadGauge,saveGauge,'gauge'],brightness:[loadBrightness,saveBrightness,'brightness'],fonts:[loadFonts,saveFonts,'fonts'],palette:[loadPalette,savePalette,'preset'],aliases:[loadAlias,saveAlias,'name'],canSensors:[loadCustom,saveCustom,'mapping'],engine:[loadEngine,saveEngine,'calculation']};
+const tasks={pages:[loadPages,savePages,'pages'],security:[loadSecurity,saveSecurity,'password'],layout:[loadGauge,saveGauge,'gauge'],colors:[loadGauge,saveGauge,'gauge'],alarms:[loadGauge,saveGauge,'gauge'],brightness:[loadBrightness,saveBrightness,'brightness'],fonts:[loadFonts,saveFonts,'fonts'],palette:[loadPalette,savePalette,'preset'],aliases:[loadAlias,saveAlias,'name'],canSensors:[loadCustom,saveCustom,'mapping'],engine:[loadEngine,saveEngine,'calculation']};
 function updateActions(){const item=tasks[sub[tab]];el('save').textContent='Save '+item[2];el('save').disabled=el('reload').disabled=!connected||busy;el('connect').disabled=busy;el('editor').inert=busy;el('tabs').inert=busy}
 function setTab(t){tab=t;for(const n of ['gauges','display','channels'])el(n).hidden=n!==t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));updateActions()}
 function setSub(group,t){sub[group]=t;const id={gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs'}[group];document.querySelectorAll('#'+id+' button').forEach(b=>{b.classList.toggle('active',b.dataset.sub===t);el(b.dataset.sub).hidden=b.dataset.sub!==t});updateActions()}
 async function run(fn,success){if(busy)return;busy=true;updateActions();try{await fn();if(success && connected)msg(success)}catch(e){msg('Error: '+e.message)}finally{busy=false;updateActions()}}
-function disconnected(){connected=false;chars={};set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;if(sub.display==="security")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
+function disconnected(){connected=false;chars={};snapshotValues=null;el("fillDirectionRow").hidden=true;preview();set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;el("pagesTab").hidden=true;if(sub.display==="security"||sub.display==="pages")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
 async function optionalCharacteristic(svc,n){try{return await svc.getCharacteristic(uuid(n))}catch(e){if(e.name==='NotFoundError')return null;throw e}}
 async function connect(){if(connected){device.gatt.disconnect();return}if(!navigator.bluetooth)throw Error('Use Android Chrome on an HTTPS page');
  device=await navigator.bluetooth.requestDevice({filters:[{name:'MicroSquirt Dash'}],optionalServices:[uuid('11')]});device.addEventListener('gattserverdisconnected',disconnected);
  try{const server=await device.gatt.connect(),svc=await server.getPrimaryService(uuid('11'));
  for(const [name,n] of Object.entries({slot:'12',data:'13',custom:'14',engine:'15',fonts:'16',prefs:'17'}))chars[name]=await svc.getCharacteristic(uuid(n));
- for(const [name,n] of Object.entries({bundle:'18',password:'19',save:'1a'}))chars[name]=await optionalCharacteristic(svc,n);
- const secure=!!chars.bundle&&!!chars.password&&!!chars.save;if(!secure&&(chars.bundle||chars.password||chars.save))throw Error('Incomplete RC2 services. Reconnect.');
- msg(secure?'Open page 4 on the dash and enter its passkey when your phone requests pairing.':'Legacy firmware: Bluetooth access is not authenticated.');
- drafts.clear();customCache.clear();aliasCache.clear();await loadPalette();await loadGauge();await loadBrightness();await loadFonts();await loadAlias();await loadCustom();await loadEngine();
- connected=true;el('securityTab').hidden=!secure;el('status').textContent=secure?'V6.3 · Authenticated':'V6.2/earlier V6.3 · Connected';el('connect').textContent='Disconnect';msg(secure?'Settings loaded over authenticated Bluetooth.':'Legacy firmware connected; use only in a trusted environment.');
+ for(const [name,n] of Object.entries({bundle:'18',password:'19',save:'1a',pageLayout:'1b',fill:'1c',snapshot:'1d'}))chars[name]=await optionalCharacteristic(svc,n);
+ const secure=!!chars.bundle&&!!chars.password&&!!chars.save;if(!secure&&(chars.bundle||chars.password||chars.save||chars.pageLayout||chars.fill||chars.snapshot))throw Error('Incomplete RC2 services. Reconnect.');
+ msg(secure?'Open the configuration page on the dash and enter its passkey when your phone requests pairing.':'Legacy firmware: Bluetooth access is not authenticated.');
+ drafts.clear();customCache.clear();aliasCache.clear();loadedGauge=false;await loadCanSnapshot();await loadPalette();if(chars.pageLayout)await loadPages(false);else await applyLayoutRecord(null,false);await loadGauge();await loadBrightness();await loadFonts();await loadAlias();await loadCustom();await loadEngine();
+ connected=true;el('fillDirectionRow').hidden=!chars.fill;preview();el('securityTab').hidden=!secure;el('pagesTab').hidden=!chars.pageLayout;el('status').textContent=secure?(chars.pageLayout?'V6.4 · Authenticated':'V6.3 · Authenticated'):'V6.2/earlier V6.3 · Connected';el('connect').textContent='Disconnect';msg(secure?'Settings loaded over authenticated Bluetooth.':'Legacy firmware connected; use only in a trusted environment.');
  }catch(e){if(device.gatt.connected)device.gatt.disconnect();disconnected();throw Error('Connection failed: '+e.message)}}
 const aliasDrafts=new Map();
 options('slot',slots);options('channel',names);options('aliasChannel',names);options('customSlot',customNames);
-for(let i=0;i<4;i++){options('font'+i,['Small','Default','Large','Extra large']);set('font'+i,1)}
+const fontChoices=['Small','Default','Large','Extra large'];
+el('pageCount').replaceChildren(...Array.from({length:6},(_,i)=>new Option(String(i+1),i+1)));
+el('pageRows').innerHTML=Array.from({length:6},(_,i)=>'<label id="pageRow'+i+'">Page '+(i+1)+'<select id="pageLayout'+i+'"></select></label>').join('');
+for(let i=0;i<6;i++)el('pageLayout'+i).replaceChildren(...pageLayouts.map((n,j)=>new Option(n,j+1)));
+el('pageCount').onchange=updatePageRows;
+for(let i=0;i<4;i++){options('font'+i,fontChoices);set('font'+i,1);options('extraFont'+i,fontChoices);set('extraFont'+i,1)}
+renderPages(defaultLayout());renderFontRows(null);
 el('colorFields').innerHTML=colorStates.map((s,i)=>'<label>'+s+'<div class="colorrow"><i id="dot'+i+'" class="dot"></i><select id="color'+i+'"></select></div></label>').join('');
 el('alarmFields').innerHTML=[0,1].map(i=>'<div id="alarmSide'+i+'" '+(i?'hidden':'')+'><label class="check"><input type="checkbox" id="enabled'+i+'">Enable '+(i?'high':'low')+' alarms</label><div id="alarmBody'+i+'"><div class="grid"><label>Warning threshold<input id="num'+(2+i*2)+'" type="number" step="any"></label><label>Danger threshold<input id="num'+(3+i*2)+'" type="number" step="any"></label></div><div class="section"><h2>Alarm behavior</h2><div class="grid"><label>Trigger delay (s)<input id="delay'+i+'" type="number" min="0" max="600" step="0.1"></label><label>Startup grace (s)<input id="grace'+i+'" type="number" min="0" max="600" step="0.1"></label><label>Hysteresis (gauge units)<input id="hyst'+i+'" type="number" min="0" step="any"></label></div><small>Grace starts when fresh RPM reaches 400. Hysteresis prevents flicker near thresholds.</small></div><div class="section"><h2>Conditions</h2><label>Require<select id="count'+i+'"><option value="0">No conditions</option><option value="1">One condition</option><option value="2">Two conditions</option></select></label><label id="joinRow'+i+'">Combine with<select id="join'+i+'"><option value="0">AND — both</option><option value="1">OR — either</option></select></label>'+[0,1].map(j=>'<div id="cond'+i+j+'" class="section"><label>Condition '+(j+1)+' channel<select id="condCh'+i+j+'"></select></label><div class="grid"><label>Comparison<select id="condOp'+i+j+'"></select></label><label>Value (<span id="condUnit'+i+j+'"></span>)<input id="condVal'+i+j+'" type="number" step="any"></label></div></div>').join('')+'<small>Conditions use native ECU channel units and unsmoothed data. Unavailable condition input disables that alarm.</small></div></div></div>').join('');
 for(let i=0;i<2;i++){for(let j=0;j<2;j++){options('condCh'+i+j,names);options('condOp'+i+j,ops);el('condCh'+i+j).onchange=()=>alarmVisibility(i)}el('enabled'+i).onchange=el('count'+i).onchange=()=>alarmVisibility(i)}
 for(let i=0;i<5;i++)el('color'+i).onchange=updateColors;
-for(const id of ['gaugeName','placement','precision','smoothing','num0','num1'])el(id).oninput=preview;
+for(const id of ['gaugeName','placement','precision','smoothing','num0','num1','fillDirection'])el(id).oninput=preview;
 el('unit').onchange=()=>{const next=val('unit');if(next===editUnit)return;for(let i=0;i<6;i++){const x=el('num'+i);if(x.value.trim()!==''&&Number.isFinite(Number(x.value)))x.value=rounded(convert(Number(x.value),editChannel,next===1))}const scale=convert(1,editChannel,next===1)-convert(0,editChannel,next===1);for(let i=0;i<2;i++)if(el('hyst'+i).value.trim()!=='')set('hyst'+i,rounded(val('hyst'+i)*scale));editUnit=next;preview()};
 el('channel').onchange=()=>{const ch=val('channel');if(ch===editChannel)return;unitOptions(ch,0);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>set('num'+i,rounded(v)));for(let i=0;i<2;i++){for(const id of ['count','join','delay','grace','hyst'])set(id+i,0);for(let j=0;j<2;j++){set('condCh'+i+j,0);set('condOp'+i+j,0);set('condVal'+i+j,0)}alarmVisibility(i)}gauge.alias=aliasCache.get(ch)||'';preview();if(connected)run(async()=>{gauge.alias=await readAlias(ch);preview()})};
 el('slot').onchange=()=>{const next=val('slot');if(loadedGauge||!connected)drafts.set(selectedSlot,captureGauge());selectedSlot=next;loadedGauge=false;if(drafts.has(next)){restoreGauge(drafts.get(next));loadedGauge=connected;return}if(connected)run(loadGauge,'Gauge loaded.');else renderGauge(defaultGauge(next))};

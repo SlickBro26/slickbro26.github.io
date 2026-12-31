@@ -2,32 +2,60 @@
 
 A compact, configurable digital dashboard for MicroSquirt-powered vehicles, built for the round **Waveshare ESP32-S3-Touch-AMOLED-1.75-B** display. The goal is to replace a collection of separate aftermarket gauges with a single, easy-to-read instrument that can also serve as a future CAN I/O interface.
 
-[Bluetooth configuration](https://slickbro26.github.io/) · [Firmware documentation](firmware/README.md) · [CAN setup](firmware/README_V15.md) · [Builds](https://github.com/SlickBro26/slickbro26.github.io/actions) · [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) · [Development history](firmware/CHANGELOG.md)
+[Bluetooth configuration](https://slickbro26.github.io/) · [Firmware documentation](firmware/README.md) · [CAN setup](firmware/README_V15.md) · [Builds](https://github.com/SlickBro26/slickbro26.github.io/actions) · [Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) · [Development history](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/firmware/CHANGELOG.md)
 
 ## Maintainer documentation
 
-See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering documentation](docs/README.md) for architecture, hardware, CAN/BLE contracts, known issues, testing and the V6.3 code review. Every bug fix requires regression coverage.
+See [AGENTS.md](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/AGENTS.md) for permanent project rules and [engineering documentation](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/README.md) for architecture, hardware, CAN/BLE contracts, known issues, testing and the V6.3 code review. Every bug fix requires regression coverage.
 
 ## Project status
 
 | | Version | Status |
 | --- | --- | --- |
-| Main branch | **[V6.2](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.2)** | Published compiled baseline; physical validation ongoing |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/develop/v6.3) | **V6.3** | RC1 checklist passed; RC2 owner hardware testing complete with intermittent Android pairing prompt concern; RC3 persistent bonding fix pending approved build |
+| Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; hardware validation pending |
+| [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner hardware testing pending |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
 
+## Completed V6.3 — stable
+
+V6.3 was released on December 30, 2026 from the exact owner-accepted RC3 application binary, not a new compilation. It is the recommended baseline for comparison and rollback.
+
+- Eliminated the white boot flash by keeping the AMOLED dark until the existing splash is ready; cold boot, OTA reboot and saved brightness behavior passed owner checks.
+- Preserved instant page switching, gauge functions, configuration and Wi-Fi OTA. Hardened the OTA handoff, upload timeouts, image abort/recovery and device-specific Wi-Fi credentials.
+- Authenticated, encrypted Bluetooth configuration with persistent phone bonding and page-gated first/replacement pairing. RC3 resolved the intermittent passkey-prompt concern in the delivered owner checklist.
+- Grouped gauge edits, flash-save acknowledgement, and recovery/retry handling for settings, fonts and custom CAN mappings.
+- Pinned ESP-IDF v6.1 component dependencies; introduced maintainer instructions, engineering docs, regression tests, manual builds and release-from-verified-artifact workflow.
+
+See the [V6.3 stable acceptance record](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/TESTING.md#v63-stable-acceptance--2026-12-30) for the build, binary checksum, owner-reported checks and remaining bench-only verification.
+
 ## Dashboard layout
 
-The 466 × 466 pixel AMOLED is deliberately kept uncluttered. Swipe between four pages with instant page changes.
+The 466 × 466 pixel AMOLED is deliberately kept uncluttered. V6.3 swipes between four pages with instant page changes. V6.4 development preserves this default but supports 1–6 configurable gauge pages (1–4 gauges per page), followed by the fixed Remote I/O and Configuration pages. See the [V6.4 layout preview and design](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/V6.4_LAYOUTS.md).
 
-| Page | Layout and purpose |
+| Default page (V6.3 and V6.4 upgrade) | Layout and purpose |
 | --- | --- |
 | **1 — Arc gauges** | Two mirrored half-moon gauges with large values, labels and units. Both arcs fill from left to right. |
 | **2 — Bar gauges** | Four horizontal bar gauges with numeric readouts. |
 | **3 — Remote I/O** | Touch controls for simulated outputs; swipe-safe interaction. Reserved for future CAN expansion. |
 | **4 — Configuration** | On-device gauge/channel selection, ranges, threshold and color settings, page fonts and on-demand OTA. Advanced configuration is handled on the phone. |
+
+### V6.4 development layouts
+
+Configure the number of gauge pages and each page's layout under **Bluetooth → Display → Pages** using the matching V6.4 frontend. Remote I/O and Configuration always follow the gauge pages, regardless of count. Gauge position IDs remain stable; hidden settings are retained when changing layouts or page count.
+
+| Gauges per page | Geometry |
+| --- | --- |
+| 1 | Large 250° perimeter arc |
+| 2 | Existing equal-diameter mirrored half-moon arcs |
+| 3 | One upper arc and two lower quarter-arcs on the same perimeter, separated at 3, 6 and 9 o'clock |
+| 4 | Existing horizontal bar gauges |
+
+See the [layout geometry and illustrations](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/V6.4_LAYOUTS.md) for details.
+
+Each of the 24 positions has an independently saved left-to-right or right-to-left fill direction. The matching Bluetooth editor previews the selected gauge's real geometry, configured range, fill direction, units, precision and name. It uses a freshness-checked snapshot of all 130 native channel readings at Bluetooth connection, including derived and custom fields. Missing or stale readings show `--`; reconnect to capture again. This is neither a telemetry stream nor a datalogger. The preview uses raw readings and the normal color, not a simulation of live smoothing or alarms.
 
 ## Features
 
@@ -42,7 +70,7 @@ The 466 × 466 pixel AMOLED is deliberately kept uncluttered. Swipe between four
 
 ### Gauge customization
 
-- Independently assign any supported channel to each of the six gauge positions.
+- Independently assign any supported channel to each of the six V6.3 gauge positions (up to 24 in V6.4 development).
 - Set minimum/maximum range and separate low/high warning and danger thresholds.
 - Five color states per gauge: normal, low warning, low danger, high warning and high danger.
 - Shared, editable RGB palette with eight original colors and up to 16 total presets.
@@ -60,11 +88,11 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The live webpage now matches V6.3 RC2, including its pairing and OTA password controls. Updating the webpage does not constitute a firmware release.
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The approved V6.4-rc.1 frontend is published at the canonical URL for hardware testing (2026-12-31). Optional characteristics are discovered after connection: V6.3 retains its six-position configuration, authentication and OTA password controls; the new page layouts, per-gauge fill direction and connection-time CAN snapshot preview require V6.4 firmware. Firmware that does not provide a snapshot displays `--` rather than fabricated preview data. This website-only update does not release V6.4 or change the stable V6.3 binary. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
 
 ### Firmware updates
 
-Wi-Fi OTA is enabled only when requested from page 4. RC2: open page 4 to pair your phone, then read/change the unique OTA password under Display → Security in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
+Wi-Fi OTA is enabled only when requested from the Configuration page (page 4 in V6.3 and the default V6.4 layout; always the final page in V6.4). Open Configuration to pair a new phone, then read/change the unique OTA password under Display → Security in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
 
 For a device with the existing OTA partition layout, download the standalone application binary from [GitHub Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) or a successful development build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
 
@@ -111,9 +139,10 @@ The project uses a major.minor version system. Major increments mark new capabil
 | V6.0 | Expanded realtime CAN decoding, custom sensor mapping and injector duty |
 | V6.1 | Individual page font configuration and version metadata |
 | **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
-| **V6.3 (development)** | Prevent the startup white flash by holding the display dark until the splash is rendered; additional housekeeping pending |
+| **V6.3** | Stable (owner accepted): dark splash startup, configuration and OTA reliability, authenticated Bluetooth with persistent phone bonding, pinned dependencies and regression coverage |
+| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, hardware acceptance pending |
 
-The [full changelog](firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
+The [full changelog](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
 
 ## Roadmap
 
@@ -122,17 +151,30 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Establish a verified ESP-IDF v6.1 compilation and regression-test workflow.
 - [x] Use manual-only firmware builds so changes can be batched into a test revision.
 - [x] Implement and compile the dark-start splash sequence.
-- [ ] Confirm the white-flash fix on cold boot, OTA reboot and night brightness.
-- [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target validation pending).
+- [x] Owner hardware acceptance: RC1 cold boot/OTA/brightness checks and RC3 cold boot and OTA regression checks passed.
+- [x] Review code and remove verified dead implementations; replace deprecated hidden-flag query (target build passed).
 - [x] Add project guardrails, engineering docs and regression-test policy.
 - [x] Add regression coverage for font-save retries and the dark-start BSP patch.
-- [x] Implement OTA and Bluetooth configuration hardening in RC2 source. RC2 owner hardware testing complete; RC3 persistent Bluetooth bonding fix pending target and physical validation.
-- [x] Establish a manual release workflow and publish the V6.2 baseline with release notes and a standalone binary.
+- [x] Implement OTA and Bluetooth configuration hardening; RC3 persistent bonding, reconnection and OTA retention accepted on hardware.
+- [x] Establish manual release workflow; preserve V6.2 and publish V6.3 from the exact accepted binary without recompiling.
+
+### V6.4 — Gauge layout refinement
+
+- [x] Confirm 1–6 configurable gauge pages, 1–4 gauges per page, and preservation of hidden settings.
+- [x] Stage a geometry-based 466 × 466 [preview](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/V6.4_LAYOUTS.md) and implement stable gauge IDs, additive persistence and the four templates; owner visual/hardware review pending.
+- [x] Keep existing configuration, simulated I/O and instant navigation; add host regression tests for layout combinations, slot mapping, migration and optional Bluetooth capability.
+- [x] Implement the shared-perimeter three-gauge layout and independent persisted fill direction for all 24 positions.
+- [x] Replace generic previews with template-specific geometry and frozen fresh CAN readings; add persistence, direction, snapshot and mock-GATT regressions.
+- [x] Owner approved V6.4-rc.1 development build on December 31, 2026.
+- [x] [V6.4-rc.1 target build passed](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) on December 31, 2026; all host tests, locked dependencies and artifact checks passed. No project-source compiler warnings.
+- [ ] Complete [V6.4 hardware acceptance](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
+- [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing.
+- [ ] Obtain separate approval before publishing stable V6.4.
 
 ### V7.0 — CAN expansion
 
-- [ ] Evaluate whether the display ESP32 can serve as the CAN expansion controller, with appropriate protected external circuitry; confirm available pins, timing and electrical isolation requirements. Use a dedicated expansion node if the display cannot reliably support it.
-- [ ] Target up to 8 digital inputs, 8 digital outputs and 4 analog sensor inputs.
+- [ ] Develop the owner-selected dedicated microcontroller expansion node on the existing CAN bus, with protected automotive inputs and outputs. PCB/enclosure work is still theoretical pending review and prototype validation.
+- [ ] Target 8 configurable switched-ground digital inputs, 8 low-current relay-driving outputs and 8 software-selectable analog sensor inputs.
 - [ ] Keep the ECU authoritative for engine-related control decisions. Display ECU-confirmed states rather than assuming a command succeeded.
 - [ ] Develop CAN I/O and sensor calibration, stale-data handling, fault detection and safe output defaults.
 - [ ] Integrate oil pressure, oil temperature, fuel pressure and methanol pressure, subject to actual sensor and expansion hardware.
@@ -142,7 +184,7 @@ The dash is intended for surface-level monitoring and expansion, not full tune e
 
 ## Building and contributing
 
-This repository separates the public, accepted firmware on `main` from work in progress on version-specific development branches. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
+This repository separates stable release tags from work in progress on version-only branches. Active development uses `v6.4`; exact candidate snapshots use names such as `v6.4-rc.1` and [`v6.3-rc.2`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.2) and [`v6.3-rc.3`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.3). The V6.3 tag identifies the accepted RC3 source and exact binary. `main` retains the accepted V6.3 firmware source and receives the owner-approved RC1 webpage independently of the firmware release. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
 
 **Firmware compilation is manual-only.** Commit and push changes freely while developing a revision; the GitHub Actions workflow runs only when explicitly requested. When ready for testing:
 
@@ -186,6 +228,6 @@ See [firmware/README.md](firmware/README.md) for USB flashing, OTA and upgrade i
 
 ## Important limitations
 
-This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. RC2 requires a displayed Bluetooth pairing code and a device-specific OTA password. RC3 retains these protections while remembering authenticated phones across restarts, pending target and bench verification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
+This is a hobby automotive instrument under active development. Compilation and software tests do not constitute physical hardware validation. Do not rely on the dashboard for safety-critical protections, engine shutdown, methanol failsafes or vehicle control; configure those protections in the ECU or appropriate dedicated hardware. V6.2 and early V6.3 have legacy unauthenticated Bluetooth and a shared OTA password. V6.3 requires a displayed Bluetooth pairing code for new or stale pairings and a device-specific OTA password; it remembers up to three authenticated phones across restarts. The owner reports the delivered RC3 hardware checklist passed. This is not an independent security or environmental qualification. Keep the vehicle parked for configuration and updates; verify readings against TunerStudio before relying on them.
 
 Built for an enthusiast's MicroSquirt-powered truck, with a focus on readable instrumentation, minimal dashboard clutter and straightforward configuration.

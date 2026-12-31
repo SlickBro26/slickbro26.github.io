@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       candidate:
-        description: Optional development label (e.g. rc.2); not a release or tag
+        description: Optional development label (e.g. diagnostic.1); not a release or tag
         required: false
         type: string
         default: ''
@@ -53,22 +53,39 @@ jobs:
               assert f.read(1) == b"\xe9", "Not an ESP application image"
           PY
           mkdir -p dist
-          name="megasquirt_amoled_dash_v${version}.bin"
+          [[ "$CANDIDATE" == "diagnostic.1" ]]
+          name="megasquirt_amoled_dash_v${version}-${CANDIDATE}.bin"
           cp "$source" "dist/$name"
           (
             cd dist
             sha256sum "$name" > SHA256SUMS.txt
           )
           printf 'Firmware version: %s\nSDK: ESP-IDF v6.1\nTarget: esp32s3\nCommit: %s\nBinary size: %s bytes\nOTA slot capacity: 6291456 bytes\n' "$version" "$GITHUB_SHA" "$size" > dist/build-info.txt
-          [[ -z "$CANDIDATE" || "$CANDIDATE" =~ ^rc\.[1-9][0-9]*$ ]]
+          [[ "$CANDIDATE" == "diagnostic.1" ]]
           printf 'Candidate: %s\n' "${CANDIDATE:-none}" >> dist/build-info.txt
           cp firmware/dependencies.lock dist/
+          cp firmware/build/megasquirt_amoled_dash.elf dist/
+          readelf -sW dist/megasquirt_amoled_dash.elf > /tmp/dash-symbols.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          raw=Path('/tmp/dash-symbols.txt').read_text()
+          m=re.search(r'^\s*\d+:\s+([0-9a-f]+)\s+(\d+)\s+OBJECT\s+GLOBAL\s+DEFAULT\s+\d+\s+dash_diag_rtc_mailbox$',raw,re.M)
+          assert m, 'missing RTC mailbox symbol'
+          addr,size=int(m[1],16),int(m[2])
+          assert size==256 and (0x50000000<=addr<=0x50002000-size or 0x600fe000<=addr<=0x60100000-size), (hex(addr),size)
+          assert re.search(r'\b__wrap_esp_panic_handler$',raw,re.M)
+          assert re.search(r'\besp_panic_handler$',raw,re.M)
+          Path('dist/diagnostic-abi.txt').write_text(f'schema=1\nrtc_address=0x{addr:08x}\nrecord_size={size}\n')
+          PY
+          (cd dist && sha256sum megasquirt_amoled_dash.elf diagnostic-abi.txt >> SHA256SUMS.txt)
+          cat dist/diagnostic-abi.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
           cat dist/build-info.txt dist/SHA256SUMS.txt
       - name: Upload OTA firmware
         uses: actions/upload-artifact@v4
         with:
-          name: megasquirt-amoled-dash-v${{ steps.package.outputs.version }}
+          name: megasquirt-amoled-dash-v${{ steps.package.outputs.version }}-diagnostic.1
           path: dist/
           if-no-files-found: error
           retention-days: 90

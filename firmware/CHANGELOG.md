@@ -47,3 +47,6 @@ future release; the boot log prints the embedded application version.
 - Remember up to three authenticated BLE peers in NVS; subsequent encrypted/authenticated reconnections do not require a new passkey.
 - New pairing and controlled stale-bond replacement still require page 4, Secure Connections and the displayed passkey; explicitly request security on page-4 connection.
 - Retain existing single-client and OTA restrictions, GATT protocol, gauge settings and version. Add bond-policy and source regressions plus Android hardware acceptance tests.
+
+## V6.3-diagnostic.1 (experimental, not a release)
+Accepted V6.3 code plus bounded startup checkpoints, retained panic backtrace and password-protected OTA-page diagnostic download. Full crash dumps require a partition absent on installed hardware; no partition change. Preserve normal rollback and matching candidate ELF. See docs/REMOTE_DIAGNOSTICS.md.

@@ -98,3 +98,6 @@ Use the existing canonical RC2 web page and approved RC3 app binary; record buil
 | Settings and OTA | Save a benign setting, verify Saved to flash, enter OTA using existing password, reinstall RC3 (or next approved candidate with unchanged security configuration). Reconnect after reboot without PIN and confirm settings. Check serial log for NVS, BLE and display allocation errors; no PINs/keys in logs. |
 
 Repeat affected RC2 regression tests (single controller, grouped save, OTA, cold boot and gauge-page navigation). No final V6.3 release until approved target build and hardware checks pass.
+
+## Diagnostic recovery experiment
+See [remote diagnostics](REMOTE_DIAGNOSTICS.md) for the owner-approved V6.3-based diagnostic build procedure. V6.4 RC1 uploaded but returned to V6.3 after splash on installed hardware. Exact cause unresolved; V6.4 must be instrumented separately. The diagnostic baseline must pass a normal boot, settings retention and OTA download before use as fallback.

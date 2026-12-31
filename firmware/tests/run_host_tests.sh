@@ -18,4 +18,7 @@ cc "${cflags[@]}" -I tests/stubs main/dash_preferences.c main/gauge_config.c mai
 "$tmp/test_padding"
 node tests/test_web.js
 python3 tests/test_rc2_contract.py
+cc "${cflags[@]}" main/dash_diag_record.c tests/test_diag.c -o "$tmp/test_diag"
+"$tmp/test_diag"
+python3 tests/test_diag_contract.py
 python3 tests/test_blank_boot.py

@@ -14,3 +14,5 @@ Start with [project rules](../AGENTS.md) and [project overview](../README.md). T
 | [RC2 review](RC2_REVIEW.md) | Stabilization changes, executed tests and pending verification |
 
 Historical release and setup details live in [firmware/CHANGELOG.md](../firmware/CHANGELOG.md) and [CAN setup](../firmware/README_V15.md). Keep the docs current when changing contracts. A README is not a substitute for a test.
+
+- [Remote diagnostic recovery experiment](REMOTE_DIAGNOSTICS.md) — V6.3-based OTA readout, panic capture ABI and test procedure; no stable release.

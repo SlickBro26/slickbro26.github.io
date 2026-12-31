@@ -18,6 +18,7 @@
 #include "settings_sync.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "dash_diag.h"
 
 static const char *TAG = "dash";
 
@@ -34,33 +35,44 @@ void app_main(void)
     ESP_LOGI(TAG, "Starting MegaSquirt AMOLED dash V%s", esp_app_get_description()->version);
 
     gauge_config_init();
+    dash_diag_init();
+    dash_diag_checkpoint(DASH_DIAG_SETTINGS,ESP_OK);
     dash_prefs_init();
     page_fonts_init();
     ecu_custom_load();
     ecu_data_init();
+    dash_diag_checkpoint(DASH_DIAG_CAN,ESP_OK);
     esp_err_t can_err = can_interface_init();
     if (can_err != ESP_OK) ESP_LOGE(TAG, "CAN init failed: %s", esp_err_to_name(can_err));
     remote_io_init();
+    dash_diag_checkpoint(DASH_DIAG_BLE,ESP_OK);
     ble_config_start();
 
+    dash_diag_checkpoint(DASH_DIAG_DISPLAY,ESP_OK);
     lv_display_t *display = bsp_display_start();
     if (display == NULL) {
         ESP_LOGE(TAG, "Waveshare display/touch initialization failed");
+        dash_diag_checkpoint(DASH_DIAG_DISPLAY,ESP_FAIL);
         wifi_ota_reject_running_image();return;
     }
 
     ESP_LOGI(TAG, "Display initialized: 466x466");
+    dash_diag_checkpoint(DASH_DIAG_UI,ESP_OK);
     esp_err_t ui_err = dash_ui_create();
     if (ui_err != ESP_OK) {
         ESP_LOGE(TAG, "Dash startup failed: %s", esp_err_to_name(ui_err));
+        dash_diag_checkpoint(DASH_DIAG_UI,ui_err);
         wifi_ota_reject_running_image();return;
     }
     /* Main-task-controlled splash timeout avoids a stalled LVGL timer. */
     vTaskDelay(pdMS_TO_TICKS(1500));
+    dash_diag_checkpoint(DASH_DIAG_SPLASH_EXIT,ESP_OK);
     bool ready=false;
     for(unsigned i=0;i<3 && !ready;i++)ready=dash_ui_finish_splash();
-    if(!ready){ESP_LOGE(TAG,"Splash transition failed");wifi_ota_reject_running_image();return;}
+    if(!ready){ESP_LOGE(TAG,"Splash transition failed");dash_diag_checkpoint(DASH_DIAG_SPLASH_EXIT,ESP_ERR_TIMEOUT);wifi_ota_reject_running_image();return;}
+    dash_diag_checkpoint(DASH_DIAG_CONFIRM,ESP_OK);
     wifi_ota_confirm_running_image();
+    dash_diag_finish();
     /* OTA is deliberately OFF at boot to preserve internal DMA memory. */
 
     /* LVGL's BSP adapter owns the LVGL task/tick. The app task only updates

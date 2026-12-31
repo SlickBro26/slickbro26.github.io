@@ -1,4 +1,5 @@
 #include "wifi_ota.h"
+#include "dash_diag.h"
 #include "ota_credentials.h"
 #include "ota_policy.h"
 #include "esp_timer.h"
@@ -55,6 +56,7 @@ static const char page[] =
 "<code>idf.py build</code>. Do not upload bootloader.bin or partition-table.bin.</p>"
 "<input id='file' type='file' accept='.bin,application/octet-stream'>"
 "<button id='send'>Upload firmware</button><p id='status'>Ready</p>"
+"<p><button id='diagnostics'>Download Diagnostics</button></p>"
 "<p><button id='cancel'>Cancel OTA / reboot dash</button></p>"
 "<small>Keep the dashboard powered and remain connected to its Wi-Fi until "
 "the upload finishes. The display restarts after a successful update.</small></section></main>"
@@ -68,6 +70,12 @@ static const char page[] =
 "const t=await r.text();s.textContent=t;if(!r.ok)throw Error(t);"
 "}catch(e){s.textContent='Upload failed: '+e.message+'\\nCheck Wi-Fi and retry.';}"
 "finally{b.disabled=false;}};"
+"document.getElementById('diagnostics').onclick=async()=>{const s=document.getElementById('status');"
+"try{const r=await fetch('/diagnostics',{method:'POST',headers:{'X-Dash-OTA':'1'}});"
+"if(!r.ok)throw Error(await r.text());const u=URL.createObjectURL(await r.blob());"
+"const a=document.createElement('a');a.href=u;a.download='m-gauge-diagnostics.txt';"
+"document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);"
+"s.textContent='Diagnostics downloaded.';}catch(e){s.textContent='Diagnostics: '+e.message;}};"
 "document.getElementById('cancel').onclick=async()=>{try{const r=await fetch('/reboot',{method:'POST',headers:{'X-Dash-OTA':'1'}});document.getElementById('status').textContent=await r.text()}catch(e){document.getElementById('status').textContent=e.message}};</script></body></html>";
 
 static esp_err_t index_handler(httpd_req_t *req)
@@ -76,6 +84,22 @@ static esp_err_t index_handler(httpd_req_t *req)
     httpd_resp_set_type(req, "text/html; charset=utf-8");
     httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_send(req, page, HTTPD_RESP_USE_STRLEN);
+}
+
+static esp_err_t diagnostic_chunk(void *ctx,const char *line) {
+    return httpd_resp_send_chunk((httpd_req_t *)ctx,line,HTTPD_RESP_USE_STRLEN);
+}
+static esp_err_t diagnostics_handler(httpd_req_t *req) {
+    if(!authorized_request(req) || atomic_load(&ota_state)!=OTA_IDLE){
+        httpd_resp_send_err(req,HTTPD_400_BAD_REQUEST,"Diagnostics request rejected");
+        return ESP_FAIL;
+    }
+    touch();
+    httpd_resp_set_type(req,"text/plain; charset=utf-8");
+    httpd_resp_set_hdr(req,"Cache-Control","no-store");
+    httpd_resp_set_hdr(req,"Content-Disposition","attachment; filename=m-gauge-diagnostics.txt");
+    esp_err_t err=dash_diag_report(diagnostic_chunk,req);
+    return err==ESP_OK?httpd_resp_send_chunk(req,NULL,0):err;
 }
 
 static esp_err_t upload_image(httpd_req_t *req)
@@ -189,7 +213,9 @@ esp_err_t wifi_ota_start(void)
     httpd_uri_t update = {.uri = "/update", .method = HTTP_POST, .handler = upload_handler};
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &index), TAG, "Index handler");
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &update), TAG, "OTA handler");
+    httpd_uri_t diagnostics = {.uri = "/diagnostics", .method = HTTP_POST, .handler = diagnostics_handler};
     httpd_uri_t cancel = {.uri = "/reboot", .method = HTTP_POST, .handler = cancel_handler};
+    ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &diagnostics), TAG, "Diagnostics handler");
     ESP_RETURN_ON_ERROR(httpd_register_uri_handler(server, &cancel), TAG, "Reboot handler");
     ESP_LOGW(TAG, "OTA AP: %s | browse http://192.168.4.1", DASH_AP_SSID);
     return ESP_OK;

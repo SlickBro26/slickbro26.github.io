@@ -39,7 +39,7 @@ if you want to preserve NVS settings. No partition changes in this revision.
 
 Open the updated web/index.html from your existing HTTPS host using Chrome
 on Android. The Bluetooth connection is separate from your phone's Wi-Fi.
-Use the single current HTTPS GitHub Pages interface for V6.3. The new V6.4 controls require the matching V6.4 firmware and frontend; this candidate does not publish the frontend. The security/password controls require V6.3 or later firmware; legacy versions are archived in their original Git branches/tags.
+Use the single current HTTPS GitHub Pages interface for V6.3. The new V6.4 controls require V6.4 firmware; the exact RC1 frontend is now published at the canonical URL with owner approval for testing. V6.3 configuration remains available through capability detection. The security/password controls require V6.3 or later firmware; legacy versions are archived in their original Git branches/tags.
 
 **Safety:** The dash is an auxiliary information display, not a primary
 engine-protection system. Configure protections in the ECU. Legacy BLE is unauthenticated; V6.3 requires authenticated encrypted links and remembers paired phones. Use only in a trusted environment. Do not configure the dash or

@@ -88,7 +88,7 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The current published webpage is compatible with stable V6.3, including authenticated configuration and OTA password controls. The matching V6.4 frontend is staged on the development/candidate branch; the new page layouts, per-gauge fill direction and CAN snapshot preview require both V6.4 firmware and that frontend. Publishing it requires separate owner approval. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The owner-approved V6.4-rc.1 frontend is live at the canonical URL for hardware testing (2026-12-31). Optional characteristic discovery retains V6.3 configuration, authentication and OTA password controls; the new layout, fill direction and snapshot features require V6.4 firmware. Older firmware without a CAN snapshot shows `--` in the preview. Website publication does not release V6.4 firmware. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
 
 ### Firmware updates
 
@@ -168,7 +168,8 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Owner approved V6.4-rc.1 development build on December 31, 2026.
 - [x] [V6.4-rc.1 target build passed](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) on December 31, 2026; all host tests, locked dependencies and artifact checks passed. No project-source compiler warnings.
 - [ ] Complete [V6.4 hardware acceptance](docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
-- [ ] Obtain owner approval before replacing the canonical configuration page or publishing stable V6.4.
+- [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing.
+- [ ] Obtain separate approval before publishing stable V6.4.
 
 ### V7.0 — CAN expansion
 
@@ -183,7 +184,7 @@ The dash is intended for surface-level monitoring and expansion, not full tune e
 
 ## Building and contributing
 
-This repository separates stable release tags from work in progress on version-only branches. Active development uses `v6.4`; exact candidate snapshots use names such as `v6.4-rc.1` and [`v6.3-rc.2`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.2) and [`v6.3-rc.3`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.3). The V6.3 tag identifies the accepted RC3 source and exact binary. Updating `main` to the accepted source requires separate owner approval; until then it retains its previous firmware baseline and already-approved V6.3-compatible live configuration webpage. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
+This repository separates stable release tags from work in progress on version-only branches. Active development uses `v6.4`; exact candidate snapshots use names such as `v6.4-rc.1` and [`v6.3-rc.2`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.2) and [`v6.3-rc.3`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.3). The V6.3 tag identifies the accepted RC3 source and exact binary. `main` retains the accepted V6.3 firmware source and receives the owner-approved RC1 webpage independently of the firmware release. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
 
 **Firmware compilation is manual-only.** Commit and push changes freely while developing a revision; the GitHub Actions workflow runs only when explicitly requested. When ready for testing:
 

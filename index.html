@@ -46,7 +46,7 @@ const channelMeta=[["RPM", 0.0, 7000.0], ["PSI", -15.0, 30.0], ["F", 100.0, 240.
 const channelSteps=[100.0, 1.0, 5.0, 5.0, 0.1, 5.0, 0.1, 5.0, 1.0, 5.0, 5.0, 10.0, 0.1, 0.1, 1.0, 0.1, 0.5, 0.5, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 5.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 10.0, 100.0, 5.0, 5.0, 1.0, 0.1, 0.1, 0.1, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0, 5.0, 5.0, 5.0, 10.0, 10.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1.0, 10.0, 10.0, 10.0, 10.0, 100.0, 1.0, 5.0, 5.0, 5.0, 5.0, 5.0, 1.0, 1.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 10.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.1, 1.0, 5.0];
 const el=id=>document.getElementById(id), val=id=>Number(el(id).value), set=(id,v)=>{el(id).value=v}, msg=s=>el('message').textContent=s;
 const slots=['Top half-moon','Bottom half-moon','Bar 1','Bar 2','Bar 3','Bar 4'];
-const pageLayouts=['1 · Full arc','2 · Mirrored arcs','3 · Top + two lower arcs','4 · Four bars'];
+const pageLayouts=['1 · Full arc','2 · Mirrored arcs','3 · Shared perimeter arcs','4 · Four bars'];
 const positions=[['Full arc'],['Top arc','Bottom arc'],['Top arc','Lower left','Lower right'],['Bar 1','Bar 2','Bar 3','Bar 4']];
 const defaultLayout=()=>Uint8Array.of(1,2,2,4,2,2,2,2,1,1,1,1);
 let layoutRecord=null;

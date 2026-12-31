@@ -65,3 +65,20 @@ assert "if(active_screen>=layout.count || splash_visible)return" in ui_all
 assert "lv_scr_load(screens[active_screen])" not in ui_all
 assert "lv_scr_load_anim" not in ui_all
 assert "bool layout=dash_layout_save_pending();" in source("settings_sync.c")
+
+# Three-gauge refinement: all tracks are portions of the SAME perimeter circle,
+# with equal 20-degree gaps centered at the left, bottom, and right cuts.
+triple = ui_all.split("static void build_triple(void) {", 1)[1].split("\n}\n", 1)[0]
+segments = re.findall(
+    r"triple\[(\d)\]\.arc\s*=\s*make_arc\(s,\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*C_CYAN\)",
+    triple,
+)
+assert [tuple(map(int, segment)) for segment in segments] == [
+    (0, 23, 23, 420, 190, 350),
+    (1, 23, 23, 420, 100, 170),
+    (2, 23, 23, 420, 10, 80),
+], "three-gauge layout must use one shared perimeter with 160/70/70 degree sweeps"
+assert "make_sweep(" not in triple
+assert "lv_arc_set_mode(triple[i].arc,LV_ARC_MODE_REVERSE);" in triple
+assert "lv_arc_set_value(triple[i].arc,0);" in triple
+print("V6.4 three-gauge shared perimeter geometry contract passed.")

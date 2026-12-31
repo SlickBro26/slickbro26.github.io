@@ -58,3 +58,5 @@ future release; the boot log prints the embedded application version.
 
 ### V6.4 development — layout refinement
 - Branched from the accepted V6.3 source and closeout documentation; firmware version metadata set to 6.4. Owner approved 1–6 gauge pages with retained hidden configuration. Implemented one-sweep and three-arc templates, preserved two/four geometry, 24 stable gauge IDs, live page configuration and per-page fonts in Bluetooth, and additive versioned NVS records. See [layout preview and design](../docs/V6.4_LAYOUTS.md). Host regression checks passed; no V6.4 target build, hardware approval, website publication or release authorized.
+
+- Refined the three-gauge template to a shared outer circle (one upper half, two lower quarters, three uniform gaps), with all three sweeps filling left to right. Other templates and settings unchanged. Added source geometry regression and hardware check.

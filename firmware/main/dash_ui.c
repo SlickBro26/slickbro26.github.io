@@ -252,7 +252,7 @@ static void make_header(lv_obj_t *screen, const char *title)
 static void make_footer(lv_obj_t *screen, int page)
 {
     /* Screen 1 keeps the footer just inside the lower perimeter arc. */
-    int y = (page == DASH_VIEW_TWO || page == DASH_VIEW_ONE || page == DASH_VIEW_THREE) ? 412 : 426;
+    int y = page == DASH_VIEW_THREE ? 405 : (page == DASH_VIEW_TWO || page == DASH_VIEW_ONE) ? 412 : 426;
     status_label[page] = make_label(screen, "NO CAN", 172, y, 122, 18, 14, C_ORANGE);
 }
 
@@ -369,16 +369,23 @@ static void build_single(void) {
 }
 static void build_triple(void) {
     lv_obj_t *s=screens[DASH_VIEW_THREE];
-    triple[0].arc=make_arc(s,23,23,420,205,335,C_CYAN);
+    /* One 420px circle: upper half, lower-left quarter, lower-right quarter.
+     * Equal 20-degree gaps centered at LVGL 0, 90, and 180 degrees.
+     * LVGL 0 is right; its angles increase clockwise. */
+    triple[0].arc=make_arc(s,23,23,420,190,350,C_CYAN);
+    triple[1].arc=make_arc(s,23,23,420,100,170,C_CYAN);
+    triple[2].arc=make_arc(s,23,23,420,10,80,C_CYAN);
     triple[0].value=make_label(s,"--",108,100,250,42,28,C_TEXT);
     triple[0].unit=make_label(s,"",158,144,150,20,14,C_MUTED);
     triple[0].title=make_label(s,"",98,170,270,22,16,C_CYAN);
     for(unsigned i=1;i<3;i++){
-        int x=i==1?46:246;
-        triple[i].arc=make_sweep(s,x,218,174,8,C_CYAN);
-        triple[i].title=make_label(s,"",x+13,257,148,20,14,C_CYAN);
-        triple[i].value=make_label(s,"--",x+9,282,156,34,28,C_TEXT);
-        triple[i].unit=make_label(s,"",x+24,321,126,20,14,C_MUTED);
+        /* Reverse the two bottom sweeps so all three fill left to right. */
+        lv_arc_set_mode(triple[i].arc,LV_ARC_MODE_REVERSE);
+        lv_arc_set_value(triple[i].arc,0);
+        int x=i==1?58:248;
+        triple[i].title=make_label(s,"",x,257,160,20,14,C_CYAN);
+        triple[i].value=make_label(s,"--",x,282,160,34,28,C_TEXT);
+        triple[i].unit=make_label(s,"",x+12,321,136,20,14,C_MUTED);
     }
     make_footer(s,DASH_VIEW_THREE);
 }

@@ -116,6 +116,16 @@ Host checks: existing C test groups plus exhaustive 6 × 4^6 page combinations, 
 
 Additional direction and preview regression tests pass: all 24 NVS direction bytes, independent/hidden settings, invalid packets, retry/latest value, lower-arc reverse mapping, frozen decoder values (legacy, expanded, custom, derived, stale and simulated), all three BLE blocks, browser arc paths, bar widths and origins, units/precision, missing/legacy values and reconnection. The phone-size Playwright suite was extended but Chromium launch is blocked (wrapper exists, binary missing). Existing splash CMake fixture remains blocked by missing CMake. Actual firmware/GATT/hardware validation remains pending.
 
+### V6.4-rc.1 build record — 2026-12-31
+
+The owner approved an RC1 development build. [Actions run 52910388882](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) compiled exact source commit `d14ebbf29b9d60470bc7fbb242d883c7bb8d5732` on branch [v6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1), with candidate label rc.1 and firmware version 6.4. All default host regression groups, including the CMake splash fixture, passed. ESP-IDF v6.1 ESP32-S3 target compilation, pinned dependency check, ESP image metadata and 6 MiB OTA slot capacity passed. No project-source compiler warnings found; GitHub Actions emitted Node.js runtime deprecation warnings (checkout/upload actions).
+
+- Application binary: 2,566,400 bytes (59% slot free).
+- Application SHA-256: `8876bb6e144a43169e92a991e88a7a44879a094943d74e306d94dd992ec7f3b8`.
+- Artifact archive SHA-256: `e0bf0e4bb8cb68b7f8db2f07445141186eef04d22512433357245caa1090932e`.
+- [Build artifact](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882/artifacts/18307996705): archive digest independently matched GitHub metadata; extracted binary matched SHA256SUMS.txt and build-info provenance. Standalone OTA bin delivered without recompiling or creating a release.
+- The optional mobile Chromium test was not part of the default workflow; actual display, phone BLE, memory, NVS headroom and OTA hardware acceptance are pending. V6.3 remains the stable baseline.
+
 Before an approved release, complete these tests parked on stable power:
 
 | Test | Required result |

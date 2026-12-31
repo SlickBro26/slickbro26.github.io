@@ -13,7 +13,8 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 build and hardware validation pending |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; hardware validation pending |
+| [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner hardware testing pending |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
@@ -139,7 +140,7 @@ The project uses a major.minor version system. Major increments mark new capabil
 | V6.1 | Individual page font configuration and version metadata |
 | **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
 | **V6.3** | Stable (owner accepted): dark splash startup, configuration and OTA reliability, authenticated Bluetooth with persistent phone bonding, pinned dependencies and regression coverage |
-| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 validation pending |
+| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, hardware acceptance pending |
 
 The [full changelog](firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
 
@@ -165,7 +166,8 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Implement the shared-perimeter three-gauge layout and independent persisted fill direction for all 24 positions.
 - [x] Replace generic previews with template-specific geometry and frozen fresh CAN readings; add persistence, direction, snapshot and mock-GATT regressions.
 - [x] Owner approved V6.4-rc.1 development build on December 31, 2026.
-- [ ] Confirm the RC1 target build and complete [V6.4 hardware acceptance](docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
+- [x] [V6.4-rc.1 target build passed](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) on December 31, 2026; all host tests, locked dependencies and artifact checks passed. No project-source compiler warnings.
+- [ ] Complete [V6.4 hardware acceptance](docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
 - [ ] Obtain owner approval before replacing the canonical configuration page or publishing stable V6.4.
 
 ### V7.0 — CAN expansion

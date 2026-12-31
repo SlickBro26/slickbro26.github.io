@@ -1,6 +1,6 @@
 # MicroSquirt AMOLED Dash — V6.4 development
 
-Stable baseline: [V6.3 release](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3). V6.4 development adds configurable gauge pages, fill direction and snapshot previews to the accepted baseline. RC1 target and hardware validation are separate from implementation.
+Stable baseline: [V6.3 release](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3). V6.4 development adds configurable gauge pages, fill direction and snapshot previews to the accepted baseline. [V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) compiled successfully using ESP-IDF v6.1; the binary and archive checksums were verified. Hardware validation remains pending.
 
 **V6.3 stable:** The owner accepted the exact RC3 build on hardware and approved release on December 30, 2026. Dark splash startup, OTA reliability/security, authenticated persistent BLE bonding, grouped configuration saves, NVS retries and pinned dependencies are documented in the [stable acceptance record](../docs/TESTING.md#v63-stable-acceptance--2026-12-30). Extended bench-only tests remain pending.
 

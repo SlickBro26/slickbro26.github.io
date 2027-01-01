@@ -16,6 +16,8 @@ Phone Web Bluetooth → NimBLE GATT callbacks → validated shared configuration
 | page_fonts.c | Original four independent font presets, legacy font packet, deferred NVS persistence. |
 | dash_layout.c | V6.4 validated page count/layout, stable slot mapping, extra-page font preferences and per-slot fill direction; versioned records and deferred saves. |
 | custom_sensors.c | Save/load 12 custom CAN mappings and injection events. |
+| dash_lvgl_memory.c | Add 64 KiB PSRAM to the existing 64 KiB LVGL builtin allocation pool before creating UI templates, under BSP lock. Fail startup without consuming DMA memory if unavailable. |
+| dash_diag.c / dash_diag_record.c | Bounded retained panic metadata, flash breadcrumbs only while OTA pending, validated recovery report, stable 256-byte mailbox ABI. |
 | dash_ui.c | Six reusable LVGL templates (four gauge layouts plus I/O and setup), fonts, instant swipes, gesture/tap cancellation, display rendering, setup editor, OTA request. |
 | ble_config.c | NimBLE service and twelve protected GATT characteristics (V6.4), packet validation, RAM edits and connection-time CAN snapshot. |
 | wifi_ota.c | On-demand AP, HTTP application upload, boot partition selection, reboot, rollback confirmation. |
@@ -48,3 +50,5 @@ NimBLE manages persistent authenticated LE bonds using its own NVS records in th
 ## V6.4 layout development
 
 See [configurable gauge pages](V6.4_LAYOUTS.md) for visual geometry, stable slot mapping, page navigation and migration. Existing V6.3 6-slot NVS blobs/journals and four-font record stay byte-for-byte compatible. Additional gauge records (IDs 6–23) are independent combined records; new page layout configuration is separate. New pairing is permitted only on the trailing Configuration page. The fixed Remote I/O and OTA behavior are unchanged; UI lock ownership, deferred settings saves and raw alarm evaluation are retained. Target compile and hardware memory/performance checks pending.
+
+RC2 development synchronously refreshes the first gauge screen before OTA confirmation and builds a generated LVGL radius-mask cache fix from exact upstream anchors. The protected OTA report and matching symbol archive are permanent lightweight diagnostics. See [remote diagnostics](REMOTE_DIAGNOSTICS.md). Target and physical verification pending.

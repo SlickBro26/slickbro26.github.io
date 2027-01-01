@@ -21,4 +21,8 @@ python3 tests/test_rc2_contract.py
 cc "${cflags[@]}" main/dash_diag_record.c tests/test_diag.c -o "$tmp/test_diag"
 "$tmp/test_diag"
 python3 tests/test_diag_contract.py
+python3 tests/test_lvgl_mask_cache.py
+cc "${cflags[@]}" -I tests/lvgl_memory_stubs main/dash_lvgl_memory.c tests/test_lvgl_memory.c -o "$tmp/test_lvgl_memory"
+"$tmp/test_lvgl_memory"
+python3 tests/test_lvgl_startup_contract.py
 python3 tests/test_blank_boot.py

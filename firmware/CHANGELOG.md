@@ -64,3 +64,8 @@ future release; the boot log prints the embedded application version.
 
 ## V6.4-diagnostic.1 (experiment, not RC2 or stable release)
 RC1 runtime preserved with V6.3-compatible diagnostic capture and reader; CI requires matching RTC mailbox ABI. No root cause fix yet.
+
+## V6.4 RC2 development (not built)
+- V6.4-diagnostic.1 reproduced startup crash with matching ELF, preserved rollback record and returned to V6.3 diagnostic. Decoded LoadProhibited in LVGL background-arc radius mask.
+- Fix pinned LVGL circle-cache invalidation after allocation failure through generated source; retain dependency lock. Add 64 KiB PSRAM LVGL pool and synchronous first gauge refresh before OTA confirmation. Host fault-injection and startup contract tests pass; target and hardware checks pending.
+- Preserve lightweight remote diagnostics and matching ELF/ABI verification in future normal builds. No gauge geometry, BLE interface, partition or release changes.

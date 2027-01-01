@@ -10,7 +10,7 @@ Start with [project rules](../AGENTS.md) and [project overview](../README.md). T
 | [BLE protocol](BLE_PROTOCOL.md) | GATT records, frontend, persistence and compatibility |
 | [V6.4 gauge layouts](V6.4_LAYOUTS.md) | Layout preview, page/slot identity, configuration and persistence |
 | [Known issues](KNOWN_ISSUES.md) | Open risks, resolved issues and regression links |
-| [Remote diagnostics](REMOTE_DIAGNOSTICS.md) | Instrumented RC1 reproduction and verified recovery mailbox ABI |
+| [Remote diagnostics](REMOTE_DIAGNOSTICS.md) | Verified RC1 crash, RC2 remediation and ongoing recovery mailbox contract |
 | [Testing](TESTING.md) | Automated tests, hardware acceptance and release checklist |
 | [Code review](CODE_REVIEW_V6.3.md) | V6 closeout audit, pruning rationale and deferred changes |
 | [RC2 review](RC2_REVIEW.md) | Stabilization changes, executed tests and pending verification |
@@ -22,6 +22,7 @@ Historical release and setup details live in [firmware/CHANGELOG.md](../firmware
 
 - `main`: default branch and canonical published configuration page. Updating main to V6.3 requires separate owner approval.
 - `v6.4`: active development; started from the accepted V6.3 closeout (former `develop/v6.4` tip `c9bb3de3076d6dc431d24f7f49e919432532c63a`).
+- `v6.4-diagnostic.1`: exact instrumented RC1 build `a919ae3f239c58911efa2bba5ce38c96d513f62d` ([run 53062070119](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/53062070119)); reproduced startup failure and successful recovery to V6.3 diagnostic. See [remote diagnostics](REMOTE_DIAGNOSTICS.md).
 - `v6.4-rc.1`: exact successful RC1 build commit `d14ebbf29b9d60470bc7fbb242d883c7bb8d5732` ([build 52910388882](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882)); OTA startup acceptance failed (see [failure record](TESTING.md#v64-rc1-ota-startup-failure--2026-12-31)).
 - `v6.3-rc.2`: exact successful RC2 build commit `0c2dd1afff1fa16fdd916a12a10e240667534f82` ([build 52646623476](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52646623476)).
 - `v6.3-rc.3`: exact accepted RC3 build commit `0402bb55b07ffd3d055561638f926aedb4f2450c` ([build 52881046374](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52881046374)).

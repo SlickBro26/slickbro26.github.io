@@ -1,4 +1,5 @@
 #include "dash_ui.h"
+#include "dash_lvgl_memory.h"
 #include "ecu_data.h"
 #include "esp_timer.h"
 #include "remote_io.h"
@@ -1005,6 +1006,9 @@ bool dash_ui_finish_splash(void)
             lv_obj_delete(splash_screen);
             splash_screen = NULL;
         }
+        /* Refresh the first gauge screen synchronously before app_main can
+           mark the pending OTA image valid. Keep the existing display lock. */
+        lv_refr_now(lv_display_get_default());
     }
     bsp_display_unlock();
     return true;
@@ -1027,6 +1031,14 @@ esp_err_t dash_ui_create(void)
         if (err == ESP_OK) break;
     }
     if (err != ESP_OK) return err;
+
+    /* Extend LVGL's separate TLSF heap before allocating any templates.
+       If PSRAM cannot provide the pool, keep the normal OTA rejection path. */
+    err = dash_lvgl_extend_pool();
+    if (err != ESP_OK) {
+        bsp_display_unlock();
+        return err;
+    }
 
     /* Full 466x466 image stored in firmware flash. */
     splash_screen = lv_obj_create(NULL);

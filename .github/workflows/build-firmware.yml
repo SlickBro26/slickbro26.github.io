@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       candidate:
-        description: Optional development label (e.g. diagnostic.1); not a release or tag
+        description: Optional development label (e.g. rc.2); not a release or tag
         required: false
         type: string
         default: ''
@@ -48,20 +48,19 @@ jobs:
           with open("firmware/build/project_description.json") as f:
               desc = json.load(f)
           assert desc["target"] == "esp32s3", desc["target"]
-          assert desc["project_version"] == sys.argv[1] == '6.4', desc["project_version"]
+          assert desc["project_version"] == sys.argv[1], desc["project_version"]
           with open("firmware/build/megasquirt_amoled_dash.bin", "rb") as f:
               assert f.read(1) == b"\xe9", "Not an ESP application image"
           PY
           mkdir -p dist
-          [[ "$CANDIDATE" == "diagnostic.1" ]]
-          name="megasquirt_amoled_dash_v${version}-${CANDIDATE}.bin"
+          [[ -z "$CANDIDATE" || "$CANDIDATE" =~ ^rc\.[1-9][0-9]*$ ]]
+          name="megasquirt_amoled_dash_v${version}${CANDIDATE:+-${CANDIDATE}}.bin"
           cp "$source" "dist/$name"
           (
             cd dist
             sha256sum "$name" > SHA256SUMS.txt
           )
           printf 'Firmware version: %s\nSDK: ESP-IDF v6.1\nTarget: esp32s3\nCommit: %s\nBinary size: %s bytes\nOTA slot capacity: 6291456 bytes\n' "$version" "$GITHUB_SHA" "$size" > dist/build-info.txt
-          [[ "$CANDIDATE" == "diagnostic.1" ]]
           printf 'Candidate: %s\n' "${CANDIDATE:-none}" >> dist/build-info.txt
           cp firmware/dependencies.lock dist/
           cp firmware/build/megasquirt_amoled_dash.elf dist/
@@ -81,11 +80,12 @@ jobs:
           (cd dist && sha256sum megasquirt_amoled_dash.elf diagnostic-abi.txt >> SHA256SUMS.txt)
           cat dist/diagnostic-abi.txt
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "suffix=${CANDIDATE:+-${CANDIDATE}}" >> "$GITHUB_OUTPUT"
           cat dist/build-info.txt dist/SHA256SUMS.txt
       - name: Upload OTA firmware
         uses: actions/upload-artifact@v4
         with:
-          name: megasquirt-amoled-dash-v${{ steps.package.outputs.version }}-diagnostic.1
+          name: megasquirt-amoled-dash-v${{ steps.package.outputs.version }}${{ steps.package.outputs.suffix }}
           path: dist/
           if-no-files-found: error
           retention-days: 90

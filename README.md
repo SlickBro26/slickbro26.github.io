@@ -13,7 +13,7 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; OTA startup failed on hardware; diagnosis pending |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; OTA startup failed; diagnostic stack identifies LVGL radius-mask rendering; RC2 fixes staged, target and hardware testing pending |
 | [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner reported OTA rollback to V6.3 ([failure record](docs/TESTING.md#v64-rc1-ota-startup-failure--2026-12-31)) |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
@@ -140,7 +140,7 @@ The project uses a major.minor version system. Major increments mark new capabil
 | V6.1 | Individual page font configuration and version metadata |
 | **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
 | **V6.3** | Stable (owner accepted): dark splash startup, configuration and OTA reliability, authenticated Bluetooth with persistent phone bonding, pinned dependencies and regression coverage |
-| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, OTA startup failed on hardware |
+| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, OTA startup failed; remote diagnostic reproduction succeeded, RC2 fixes staged |
 
 The [full changelog](firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
 
@@ -168,6 +168,8 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Owner approved V6.4-rc.1 development build on December 31, 2026.
 - [x] [V6.4-rc.1 target build passed](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) on December 31, 2026; all host tests, locked dependencies and artifact checks passed. No project-source compiler warnings.
 - [ ] Diagnose and fix [RC1 OTA startup failure](docs/TESTING.md#v64-rc1-ota-startup-failure--2026-12-31) with regression coverage before an approved RC2 build.
+- [x] Reproduce the startup failure with V6.4-diagnostic.1; matching ELF decoded to LVGL mask rendering. Prepare cache failure regression, PSRAM pool extension and first-render gate; retain lightweight diagnostics. [Details](docs/REMOTE_DIAGNOSTICS.md).
+- [ ] Approve and compile RC2; verify new target integration and diagnostic ABI.
 - [ ] Complete [V6.4 hardware acceptance](docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
 - [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing.
 - [ ] Obtain separate approval before publishing stable V6.4.

@@ -4,6 +4,7 @@ idf_component_register(
         "dash_diag.c"
         "dash_diag_record.c"
         "dash_ui.c"
+        "dash_lvgl_memory.c"
         "splash_image.c"
         "gauge_config.c"
         "dash_preferences.c"

@@ -161,3 +161,16 @@ Reproduction / acceptance gate for the fix:
 
 ### Remote diagnostic reader report — 2026-12-31
 The owner supplied an actual OTA-downloaded diagnostic report showing running firmware 6.3 (diagnostic enabled), NVS diagnostic storage available, current checkpoint normal operation, recovery reset reason 3, and no recorded failure. That verifies the reader endpoint and current firmware; it does not verify intentional panic capture or all other checklist items. USB is inaccessible with the gauge glued into the dash vent. Supersede the serial-capture procedure with [remote diagnostic reproduction](REMOTE_DIAGNOSTICS.md). Do not reinstall uninstrumented RC1. Build the instrumented candidate only after explicit owner approval, then inspect its report and add the actual fix/regression test on v6.4.
+
+### V6.4 diagnostic reproduction and proposed RC2 — 2026-12-31
+
+**Diagnostic reproduction PASS / V6.4 startup FAIL.** Installed dash captured a matching-ELF LoadProhibited backtrace in software arc radius masking, with pending OTA set, then recovered to V6.3 diagnostic. See [crash analysis](REMOTE_DIAGNOSTICS.md#crash-analysis-and-rc2-remediation). USB inaccessible; use Download Diagnostics over the protected OTA AP for RC2 as well.
+
+Regression: actual LVGL cache/circle calculation excerpts fail the original under both injected allocation failures, pass after invalidation, verify a subsequent successful radius lookup and unchanged normal hits. PSRAM extension failure/retry/idempotence and startup ordering source tests pass. All other local compiled C/Node/Python suites pass before the final splash CMake fixture (not run locally; executable absent). The actual ESP-IDF CMake integration and target are not yet built.
+
+RC2 hardware gate (only after explicit build approval):
+- [ ] Install checksum-verified RC2 app binary over V6.3 diagnostic with existing saved settings, stable parked power; do not erase NVS or change partitions. Confirm splash exits to live gauges and BLE identifies 6.4.
+- [ ] Download report even after a successful boot; a historical recovered diagnostic.1 ELF record is expected if retained. If rollback or new panic occurs, keep power on and download once; do not reinstall broken RC1.
+- [ ] Five cold/warm power cycles; no white flash, black-screen reboot or repeated rollback; preserve bonds and settings. Run all four first-page layouts, including both arc directions, 0/100% endpoints, warning colors, max font and both brightness profiles. No skipped arc backgrounds, corrupted arcs, tearing or freeze.
+- [ ] Run maximum six-page/24-gauge navigation and save/OTA checks in the V6.4 acceptance table above. Ensure on-demand Wi-Fi OTA still uploads reliably; CAN interruption and resume behave normally.
+- [ ] Extended parked operation; check for new panic or allocation failures via report, and test known good OTA upgrade/rollback on bench where feasible. Actual allocation-failure injection is host-only; full LCD DMA behavior requires hardware. Do not induce a crash in the installed truck.

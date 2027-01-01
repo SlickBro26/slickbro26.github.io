@@ -65,7 +65,7 @@ future release; the boot log prints the embedded application version.
 ## V6.4-diagnostic.1 (experiment, not RC2 or stable release)
 RC1 runtime preserved with V6.3-compatible diagnostic capture and reader; CI requires matching RTC mailbox ABI. No root cause fix yet.
 
-## V6.4 RC2 development (not built)
+## V6.4 RC2 development (historical)
 - V6.4-diagnostic.1 reproduced startup crash with matching ELF, preserved rollback record and returned to V6.3 diagnostic. Decoded LoadProhibited in LVGL background-arc radius mask.
 - Fix pinned LVGL circle-cache invalidation after allocation failure through generated source; retain dependency lock. Add 64 KiB PSRAM LVGL pool and synchronous first gauge refresh before OTA confirmation. Host fault-injection and startup contract tests pass; target and hardware checks pending.
 - Preserve lightweight remote diagnostics and matching ELF/ABI verification in future normal builds. No gauge geometry, BLE interface, partition or release changes.
@@ -73,4 +73,9 @@ RC1 runtime preserved with V6.3-compatible diagnostic capture and reader; CI req
 ### V6.4-rc.3 development — display reliability
 - RC2 target passed, but owner reported a white-screen reboot and later partial screen freeze while Bluetooth still responded; no new panic captured.
 - On-demand two-template cache, deferred swipes, four active gauge runtime states, reduced redundant style writes, per-boot health counters and lock-independent authenticated memory diagnostics. Owner approved off-screen alarms suspended; saved settings unchanged.
-- Explicit build identity and GATT cache compatibility bridge, append standard Service Changed; preserve existing UUIDs/records/bonds. Host tests pass; physical acceptance pending.
+- Explicit build identity and GATT cache compatibility bridge, append standard Service Changed; preserve existing UUIDs/records/bonds. Host tests and target build pass; owner reported all 18 delivered hardware checks passed on 2027-01-01 ([record](../docs/TESTING.md#v64-rc3-owner-hardware-acceptance--2027-01-01)).
+
+### V6.4-rc.4 development — larger page fonts (not built)
+- Small = previous Large, Default = previous Extra large; extend Large and Extra large again. Retain all existing font IDs, independent page settings and storage/wire format.
+- Raise maximum nominal readouts to 34 px (bars), 48 px (dual/triple arcs), 64 px (single arc). Enlarge text areas, reserve space above four horizontal bars while preserving row pitch and bar shape, keep all arc geometry and RC3 lazy cache. Static 56/64 px Montserrat bitmaps in flash.
+- Adjust RC4+ browser preview to actual page font levels and revised text geometry; preserve older firmware preview. Host font scale/geometry/glyph-resource regression tests and full suite pass. No target build, candidate freeze, website publication or release authorized yet.

@@ -8,7 +8,7 @@
 #define PAGE_FONT_PACKET_VERSION 1
 #define PAGE_FONT_PACKET_LEN (1 + DASH_PAGE_COUNT)
 
-/* Level 0 small, 1 original default, 2 large, 3 extra large. */
+/* Level IDs unchanged: 0 small, 1 default, 2 large, 3 extra large. RC4 raises all targets. */
 void page_fonts_init(void);
 void page_fonts_get(uint8_t *levels);
 bool page_fonts_set(unsigned page, uint8_t level);

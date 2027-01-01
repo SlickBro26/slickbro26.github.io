@@ -183,6 +183,24 @@ const set=(id,v)=>get(id).value=v;
  sandbox.badHealth=health.slice();sandbox.badHealth[3]=2;assert.throws(()=>run('decodeHealth(badHealth)'),/Invalid diagnostic/);
  delete sandbox.mocks.snapshot;delete sandbox.mocks.fill;delete sandbox.mocks.pageLayout;
  sandbox.mocks.prefs.readValue=oldRead;sandbox.mocks.prefs.writeValueWithResponse=oldWrite;
+
+ // RC4 uses the raised scale only when the actual firmware reports that version.
+ for(const [v,on] of [['6.3',false],['6.4-rc.3',false],['6.4-rc.4',true],['6.4-rc.10',true],['6.4',true],['6.5',true],['7.0',true],['',false]]) {
+  sandbox.fontVersion=v;assert.equal(run('usesRaisedFontScale(fontVersion)'),on);
+ }
+ run('layoutRecord=Uint8Array.of(1,6,1,4,3,2,4,1,1,1,1,1);selectedSlot=0;lastHealth={version:"6.4-rc.4"}');
+ set('placement',1);set('font0',0);run('preview()');assert.equal(get('previewValue').getAttribute('font-size'),'40');
+ set('font0',1);run('preview()');assert.equal(get('previewValue').getAttribute('font-size'),'48');
+ set('font0',2);run('preview()');assert.equal(get('previewValue').getAttribute('font-size'),'56');
+ set('font0',3);run('preview()');assert.equal(get('previewValue').getAttribute('font-size'),'64');
+ run('selectedSlot=20');set('extraFont3',2);run('preview()');
+ assert.equal(get('previewValue').getAttribute('font-size'),'56');
+ run('selectedSlot=2');set('font1',3);set('placement',2);run('preview()');
+ assert.equal(get('previewValue').getAttribute('font-size'),'34');
+ assert.equal(get('previewUnit').getAttribute('font-size'),'22');
+ assert.equal(get('previewBarFill').getAttribute('y'),'63');
+ run('lastHealth={version:"6.4-rc.3"};preview()');
+ assert.equal(get('previewBarFill').getAttribute('y'),'42');
  // Old firmware still exposes exactly six original gauge IDs.
  delete sandbox.mocks.pageLayout;await run('applyLayoutRecord(null)');assert.equal(get('slot').items.length,6);
  assert.equal(get('slot').items.at(-1).value,'5');

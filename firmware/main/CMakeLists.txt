@@ -11,6 +11,7 @@ idf_component_register(
         "gauge_config.c"
         "dash_preferences.c"
         "page_fonts.c"
+        "dash_fonts_large.c"
         "dash_layout.c"
         "ble_config.c"
         "ble_session.c"

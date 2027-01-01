@@ -13,7 +13,7 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; OTA startup failed; diagnostic stack identifies LVGL radius-mask rendering; RC2 target passed, swipe freeze reported with BLE still working; RC3 bounded on-demand screen cache and Bluetooth diagnostics in testing |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; OTA startup failed; diagnostic stack identifies LVGL radius-mask rendering; RC2 target passed, swipe freeze reported with BLE still working; RC3 bounded on-demand screen cache and Bluetooth diagnostics passed all 18 owner hardware checks; RC4 larger page font scale in development |
 | [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner reported OTA rollback to V6.3 ([failure record](docs/TESTING.md#v64-rc1-ota-startup-failure--2026-12-31)) |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
@@ -140,7 +140,7 @@ The project uses a major.minor version system. Major increments mark new capabil
 | V6.1 | Individual page font configuration and version metadata |
 | **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
 | **V6.3** | Stable (owner accepted): dark splash startup, configuration and OTA reliability, authenticated Bluetooth with persistent phone bonding, pinned dependencies and regression coverage |
-| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, OTA startup failed; remote diagnostic reproduction succeeded, RC2 target passed but hardware freeze reported; RC3 cache/diagnostics changes |
+| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, OTA startup failed; remote diagnostic reproduction succeeded, RC2 target passed but hardware freeze reported; RC3 cache/diagnostics changes passed hardware checklist; RC4 increases all font presets |
 
 The [full changelog](firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
 
@@ -161,7 +161,7 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 ### V6.4 — Gauge layout refinement
 
 - [x] Confirm 1–6 configurable gauge pages, 1–4 gauges per page, and preservation of hidden settings.
-- [x] Stage a geometry-based 466 × 466 [preview](docs/V6.4_LAYOUTS.md) and implement stable gauge IDs, additive persistence and the four templates; owner visual/hardware review pending.
+- [x] Stage a geometry-based 466 × 466 [preview](docs/V6.4_LAYOUTS.md) and implement stable gauge IDs, additive persistence and the four templates; included in the RC3 owner hardware pass.
 - [x] Keep existing configuration, simulated I/O and instant navigation; add host regression tests for layout combinations, slot mapping, migration and optional Bluetooth capability.
 - [x] Implement the shared-perimeter three-gauge layout and independent persisted fill direction for all 24 positions.
 - [x] Replace generic previews with template-specific geometry and frozen fresh CAN readings; add persistence, direction, snapshot and mock-GATT regressions.
@@ -172,7 +172,9 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Compile RC2 and verify target integration and diagnostic ABI; hardware freeze remains open.
 - [x] Implement RC3 on-demand templates, deferred swipes, actual build identity, authenticated Bluetooth memory diagnostics and regression tests.
 - [x] [RC3 target build 53070787683](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/53070787683) compiled, packaged, verified checksums and recovery ABI.
-- [ ] Validate RC3 on hardware and use diagnostics during any freeze.
+- [x] Owner reports all 18 V6.4-rc.3 hardware checklist items passed (January 1, 2027); see [test record](docs/TESTING.md#v64-rc3-owner-hardware-acceptance--2027-01-01).
+- [x] Implement raised RC4 font scale, larger readout bounds and matching browser preview (development source only).
+- [ ] Build RC4 on owner approval and verify new font sizes, fitting, render stability and retention on hardware.
 - [ ] Complete [V6.4 hardware acceptance](docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
 - [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing.
 - [ ] Obtain separate approval before publishing stable V6.4.
@@ -190,7 +192,7 @@ The dash is intended for surface-level monitoring and expansion, not full tune e
 
 ## Building and contributing
 
-This repository separates stable release tags from work in progress on version-only branches. Active development uses `v6.4`; exact candidate snapshots use names such as `v6.4-rc.1` and [`v6.3-rc.2`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.2) and [`v6.3-rc.3`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.3). The V6.3 tag identifies the accepted RC3 source and exact binary. `main` retains the accepted V6.3 firmware source and receives the owner-approved RC1 webpage independently of the firmware release. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
+This repository separates stable release tags from work in progress on version-only branches. Active development uses `v6.4`; exact candidate snapshots use names such as `v6.4-rc.1` and [`v6.3-rc.2`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.2) and [`v6.3-rc.3`](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.3-rc.3). The V6.3 tag identifies the accepted RC3 source and exact binary. `main` retains the accepted V6.3 firmware source and receives the owner-approved RC3 webpage independently of the firmware release. A development build can be tested on hardware without publishing it to `main` or changing the live configuration website.
 
 **Firmware compilation is manual-only.** Commit and push changes freely while developing a revision; the GitHub Actions workflow runs only when explicitly requested. When ready for testing:
 

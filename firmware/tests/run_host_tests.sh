@@ -32,3 +32,5 @@ cc "${cflags[@]}" main/dash_screen_cache.c tests/test_rc3_cache.c -o "$tmp/test_
 cc "${cflags[@]}" -O2 -Wformat-truncation=2 -DDASH_BUILD_SUFFIX='"-rc.3"' -I tests/health_stubs -I tests/stubs main/dash_health.c tests/test_rc3_health.c -o "$tmp/test_rc3_health"
 "$tmp/test_rc3_health"
 python3 tests/test_rc3_contract.py
+
+python3 tests/test_rc4_fonts.py

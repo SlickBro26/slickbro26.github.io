@@ -36,7 +36,7 @@
 <div id="brightness" class="card"><h2>Day / night</h2><label>Day brightness <span id="dayText"></span><input id="day" type="range" min="1" max="100" value="100"></label><label>Night brightness <span id="nightText"></span><input id="night" type="range" min="1" max="100" value="25"></label><label>Active profile<select id="activeProfile"><option value="0">Day</option><option value="1">Night</option></select></label><small>Double-tap anywhere on any gauge page to switch profiles. Refresh here to read the current profile from the dash.</small></div>
 <div id="pages" class="card" hidden><h2>Gauge pages</h2>
 <label>Number of gauge pages<select id="pageCount"></select></label>
-<div id="pageRows"></div><small>Remote I/O and Configuration always follow the gauge pages. Hidden gauges and pages keep their settings.</small></div><div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label id="fontRow0">Gauge page 1<select id="font0"></select></label><label id="fontRow1">Gauge page 2<select id="font1"></select></label><label id="extraFontRow0" hidden>Gauge page 3<select id="extraFont0"></select></label><label id="extraFontRow1" hidden>Gauge page 4<select id="extraFont1"></select></label><label id="extraFontRow2" hidden>Gauge page 5<select id="extraFont2"></select></label><label id="extraFontRow3" hidden>Gauge page 6<select id="extraFont3"></select></label><label>Remote I/O<select id="font2"></select></label><label>Configuration<select id="font3"></select></label></div><small>Large fonts fit within the existing layout.</small></div>
+<div id="pageRows"></div><small>Remote I/O and Configuration always follow the gauge pages. Hidden gauges and pages keep their settings.</small></div><div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label id="fontRow0">Gauge page 1<select id="font0"></select></label><label id="fontRow1">Gauge page 2<select id="font1"></select></label><label id="extraFontRow0" hidden>Gauge page 3<select id="extraFont0"></select></label><label id="extraFontRow1" hidden>Gauge page 4<select id="extraFont1"></select></label><label id="extraFontRow2" hidden>Gauge page 5<select id="extraFont2"></select></label><label id="extraFontRow3" hidden>Gauge page 6<select id="extraFont3"></select></label><label>Remote I/O<select id="font2"></select></label><label>Configuration<select id="font3"></select></label></div><small id="fontScaleNote">Long readings and small controls automatically fit their available space.</small></div>
 <div id="palette" class="card" hidden><div class="caption"><h2>RGB presets</h2><span id="paletteCount">8 / 16</span></div><div id="swatches" class="swatches"></div><div class="section"><label>Preset name<input id="paletteName" maxlength="15"></label><div class="grid"><label>RGB color<input id="paletteColor" type="color"></label><label>Hex value<input id="paletteHex" maxlength="7" placeholder="#25C9E8"></label></div><small>Editing a shared preset updates every gauge using that color. The first eight start with the original colors.</small><button id="paletteAdd" style="margin-top:12px">+ Add preset</button></div></div><div id="security" class="card" hidden><h2>Wi-Fi OTA password</h2>
 <label>Device password<input id="otaPassword" type="password" minlength="12" maxlength="63" autocomplete="off" spellcheck="false"></label>
 <label class="check"><input id="showPassword" type="checkbox">Show password</label>
@@ -69,12 +69,12 @@ let layoutRecord=null;
 let snapshotValues=null;
 function slotId(page,position){return page===0?(position<2?position:position+4):page===1?position+2:page*4+position}
 function visibleSlots(record){
- if(!record)return slots.map((label,id)=>({id,label,bars:id>=2,layout:id>=2?4:2,position:id>=2?id-2:id}));
+ if(!record)return slots.map((label,id)=>({id,label,page:id>=2?1:0,bars:id>=2,layout:id>=2?4:2,position:id>=2?id-2:id}));
  const list=[];for(let p=0;p<record[1];p++)for(let g=0;g<record[p+2];g++)
-  list.push({id:slotId(p,g),label:'Page '+(p+1)+' · '+positions[record[p+2]-1][g],bars:record[p+2]===4,layout:record[p+2],position:g});
+  list.push({id:slotId(p,g),page:p,label:'Page '+(p+1)+' · '+positions[record[p+2]-1][g],bars:record[p+2]===4,layout:record[p+2],position:g});
  return list;
 }
-function previewSlot(){return visibleSlots(layoutRecord).find(v=>v.id===selectedSlot)||{layout:2,position:0,bars:false}}
+function previewSlot(){return visibleSlots(layoutRecord).find(v=>v.id===selectedSlot)||{layout:2,position:0,page:0,bars:false}}
 function validLayout(b){
  return b.length===12&&b[0]===1&&b[1]>=1&&b[1]<=6&&b.slice(2,8).every(n=>n>=1&&n<=4)&&b.slice(8).every(n=>n<=3);
 }
@@ -150,6 +150,44 @@ const arcGeometry={
     {start:100,sweep:70,width:10,leftReverse:true,title:[138,267,14],value:[138,299,28],unit:[138,331,14]},
     {start:10,sweep:70,width:10,leftReverse:true,title:[328,267,14],value:[328,299,28],unit:[328,331,14]}]
 };
+// RC4 raises the four existing font IDs, without changing their wire/NVS values.
+const raisedSizes={14:[16,18,20,22],16:[18,20,22,24],20:[22,26,30,34],28:[32,36,40,48],36:[40,48,56,64]};
+const fontHeights={12:15,14:16,16:18,18:21,20:22,22:24,24:27,26:29,28:30,30:33,32:35,34:38,36:40,40:44,48:52,56:58,64:66};
+const raisedArcText={
+ 1:[{title:[233,149,20,294,38],value:[233,215,36,366,82],unit:[233,279,20,240,38]}],
+ 2:[{title:[233,199,16,270,30],value:[233,124,28,262,56],unit:[233,167,14,170,26]},
+    {title:[233,259,16,270,30],value:[233,334,28,262,56],unit:[233,291,14,170,26]}],
+ 3:[{title:[233,185,16,270,30],value:[233,112,28,250,56],unit:[233,155,14,170,26]},
+    {title:[138,262,14,152,28],value:[138,306,28,152,56],unit:[138,349,14,108,26]},
+    {title:[328,262,14,152,28],value:[328,306,28,152,56],unit:[328,349,14,108,26]}]
+};
+function usesRaisedFontScale(version){
+ const m=/^(\d+)\.(\d+)(?:-rc\.(\d+))?$/.exec(version||'');
+ if(!m)return false;
+ const [major,minor,rc]=m.slice(1).map(Number);
+ return major>6||(major===6&&(minor>4||(minor===4&&(!m[3]||rc>=4))));
+}
+function previewFontLevel(slot){
+ const n=val(slot.page<2?'font'+slot.page:'extraFont'+(slot.page-2));
+ return Number.isInteger(n)&&n>=0&&n<=3?n:1;
+}
+function updateFontScaleNote(){
+ el('fontScaleNote').textContent=usesRaisedFontScale(lastHealth?.version)?
+  'RC4 font scale: Small = previous Large; Default = previous Extra large. Longer text and compact controls automatically fit.':
+  'Long readings and small controls automatically fit their available space.';
+}
+function fittedTextAt(id,coords,level,anchor='middle'){
+ const [x,y,base,w,h]=coords,target=raisedSizes[base][level];
+ const e=el(id);
+ for(const px of Object.keys(fontHeights).map(Number).reverse()){
+  if(px>target||fontHeights[px]>h)continue;
+  textAt(id,[x,y,px],anchor);
+  // Browser fonts differ from Montserrat. Measure visible SVG text where supported;
+  // the firmware independently fits the actual glyphs.
+  if(typeof e.getComputedTextLength!=='function'||e.getComputedTextLength()<=w||px===12)return;
+ }
+ textAt(id,[x,y,12],anchor);
+}
 function svgAttrs(id,attrs){const e=el(id);for(const [key,value] of Object.entries(attrs))e.setAttribute(key,String(value))}
 function arcPath(start,sweep,r){
  if(!sweep)return '';
@@ -168,23 +206,35 @@ function preview(){
  const uText=mode===0?u:symbol(u),separate=mode===2||(mode===0&&!bar);
  const suffix=available&&uText?(mode===0&&bar?' '+uText:mode===3?(['%','°','°F','°C'].includes(uText)?'':' ')+uText:''):'';
  const color=available?(palette[val('color0')]?.hex||'#25c9e8'):'#8795a4';
- const right=val('fillDirection')===1;
+ const right=val('fillDirection')===1,raised=usesRaisedFontScale(lastHealth?.version),fontLevel=previewFontLevel(slot);
  el('previewTitle').textContent=el('gaugeName').value||gauge?.alias||names[ch];
  el('previewValue').textContent=(available?reading.toFixed(p):'--')+suffix;
  el('previewUnit').textContent=separate?uText:'';
  el('previewStatus').textContent=snapshotValues?(available?'CAN snapshot at connection · not live':'No fresh CAN value at connection'):connected?'CAN snapshot unavailable on this firmware':'Connect to capture CAN readings';
  el('previewSvg').classList.toggle('bar',bar);
- svgAttrs('previewSvg',{viewBox:bar?'54 0 358 72':'0 0 466 466'});
+ svgAttrs('previewSvg',{viewBox:bar?(raised?'54 0 358 84':'54 0 358 72'):'0 0 466 466'});
  for(const id of ['previewFace','previewTrack','previewFill'])el(id).style.display=bar?'none':'';
  for(const id of ['previewBarTrack','previewBarFill'])el(id).style.display=bar?'':'none';
  if(bar){
-  textAt('previewTitle',[68,15,14],'start');textAt('previewValue',[395,separate?8:15,separate?20:24],'end');textAt('previewUnit',[395,29,14],'end');
+  if(raised){
+   fittedTextAt('previewTitle',[155,31,14,154,32],fontLevel);
+   fittedTextAt('previewValue',[382,separate?19:31,20,148,separate?38:62],fontLevel,'end');
+   fittedTextAt('previewUnit',[382,50,14,148,24],fontLevel,'end');
+  }else{
+   textAt('previewTitle',[68,15,14],'start');textAt('previewValue',[395,separate?8:15,separate?20:24],'end');textAt('previewUnit',[395,29,14],'end');
+  }
   svgAttrs('previewTitle',{fill:'#93a4b5'});
-  svgAttrs('previewBarTrack',{x:78,y:42,width:310,height:13});
-  const width=310*pct/100;svgAttrs('previewBarFill',{x:right?388-width:78,y:42,width,height:13,fill:color});
+  svgAttrs('previewBarTrack',{x:78,y:raised?63:42,width:310,height:13});
+  const width=310*pct/100;svgAttrs('previewBarFill',{x:right?388-width:78,y:raised?63:42,width,height:13,fill:color});
  }else{
   const a=arcGeometry[slot.layout][slot.position],r=(420-a.width)/2,reverse=a.leftReverse!==right;
-  textAt('previewTitle',a.title);textAt('previewValue',a.value);textAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,339,14]:a.unit);
+  if(raised){
+   const t=raisedArcText[slot.layout][slot.position];
+   fittedTextAt('previewTitle',t.title,fontLevel);fittedTextAt('previewValue',t.value,fontLevel);
+   fittedTextAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,377,14,170,26]:t.unit,fontLevel);
+  }else{
+   textAt('previewTitle',a.title);textAt('previewValue',a.value);textAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,339,14]:a.unit);
+  }
   svgAttrs('previewTitle',{fill:color});
   svgAttrs('previewTrack',{d:arcPath(a.start,a.sweep,r),'stroke-width':a.width});
   svgAttrs('previewFill',{d:arcPath(reverse?a.start+a.sweep:a.start,(reverse?-1:1)*a.sweep*pct/100,r),'stroke-width':a.width,stroke:color});
@@ -228,7 +278,7 @@ async function savePalette(){capturePalette();const i=selectedPalette,p=paletteD
 async function loadBrightness(){const b=await readPref(4,0);set('day',b[3]);set('night',b[4]);set('activeProfile',b[5]);brightnessText()}
 async function saveBrightness(){const b=pf(4,0);b.set([integer('day',1,100),integer('night',1,100),integer('activeProfile',0,1)],3);await writePref(b);await loadBrightness()}
 function brightnessText(){el('dayText').textContent=val('day')+'%';el('nightText').textContent=val('night')+'%'}
-async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1]);renderFontRows(chars.pageLayout?await readLayout():null)}
+async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1]);renderFontRows(chars.pageLayout?await readLayout():null);updateFontScaleNote();preview()}
 async function saveFonts(){
  const legacy=Uint8Array.of(1,...Array.from({length:4},(_,i)=>integer('font'+i,0,3)));
  const b=chars.pageLayout?await readLayout():null;
@@ -301,7 +351,7 @@ function memoryRow(id,m){
  el(id+'Text').textContent=m?'Allocated '+memText(m.allocated)+' · Available '+memText(m.free)+' · Capacity '+memText(m.capacity)+' · Largest free '+memText(m.largest):'Waiting for LVGL sample.';
 }
 function renderHealth(h){
- lastHealth=h;el('diagData').hidden=false;el('diagDownload').disabled=false;
+ lastHealth=h;updateFontScaleNote();el('diagData').hidden=false;el('diagDownload').disabled=false;
  el('diagBuild').textContent='V'+h.version;el('diagElf').textContent='ELF SHA-256: '+h.elf;
  el('diagFresh').textContent='Snapshot received just now'+(h.lvgl&&h.lvgl.ageMs>3000?' · LVGL sample stale':'');
  h.heaps.forEach((m,i)=>memoryRow('heap'+i,m));memoryRow('lvglMem',h.lvgl);
@@ -325,10 +375,10 @@ el('diagDownload').onclick=()=>{
 };
 const tasks={pages:[loadPages,savePages,'pages'],security:[loadSecurity,saveSecurity,'password'],layout:[loadGauge,saveGauge,'gauge'],colors:[loadGauge,saveGauge,'gauge'],alarms:[loadGauge,saveGauge,'gauge'],brightness:[loadBrightness,saveBrightness,'brightness'],fonts:[loadFonts,saveFonts,'fonts'],palette:[loadPalette,savePalette,'preset'],aliases:[loadAlias,saveAlias,'name'],canSensors:[loadCustom,saveCustom,'mapping'],engine:[loadEngine,saveEngine,'calculation']};
 function updateActions(){const diag=tab==='diagnostics',item=tasks[sub[tab]];el('save').hidden=diag;el('save').textContent=diag?'':'Save '+item[2];el('save').disabled=diag||!connected||busy;el('reload').textContent=diag?'Refresh diagnostics':'Reload';el('reload').disabled=!connected||busy||(diag&&!healthAvailable);el('connect').disabled=busy;el('editor').inert=busy;el('tabs').inert=busy}
-function setTab(t){tab=t;for(const n of ['gauges','display','channels','diagnostics'])el(n).hidden=n!==t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));updateActions();startDiagTimer();if(t==='diagnostics'&&connected)run(loadDiagnostics)}
+function setTab(t){tab=t;for(const n of ['gauges','display','channels','diagnostics'])el(n).hidden=n!==t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));updateActions();startDiagTimer();if(t==='diagnostics'&&connected)run(loadDiagnostics);if(t==='gauges')preview()}
 function setSub(group,t){sub[group]=t;const id={gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs'}[group];document.querySelectorAll('#'+id+' button').forEach(b=>{b.classList.toggle('active',b.dataset.sub===t);el(b.dataset.sub).hidden=b.dataset.sub!==t});updateActions()}
 async function run(fn,success){if(busy)return;busy=true;updateActions();try{await fn();if(success && connected)msg(success)}catch(e){msg('Error: '+e.message)}finally{busy=false;updateActions()}}
-function disconnected(){connected=false;stopDiagTimer();healthAvailable=false;lastHealth=null;el('diagData').hidden=true;el('diagDownload').disabled=true;el('diagBuild').textContent='Disconnected';el('diagElf').textContent='';el('diagFresh').textContent='Reconnect to read memory.';chars={};snapshotValues=null;el("fillDirectionRow").hidden=true;preview();set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;el("pagesTab").hidden=true;if(sub.display==="security"||sub.display==="pages")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
+function disconnected(){connected=false;stopDiagTimer();healthAvailable=false;lastHealth=null;updateFontScaleNote();el('diagData').hidden=true;el('diagDownload').disabled=true;el('diagBuild').textContent='Disconnected';el('diagElf').textContent='';el('diagFresh').textContent='Reconnect to read memory.';chars={};snapshotValues=null;el("fillDirectionRow").hidden=true;preview();set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;el("pagesTab").hidden=true;if(sub.display==="security"||sub.display==="pages")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
 async function optionalCharacteristic(svc,n){try{return await svc.getCharacteristic(uuid(n))}catch(e){if(e.name==='NotFoundError')return null;throw e}}
 async function connect(){if(connected){device.gatt.disconnect();return}if(!navigator.bluetooth)throw Error('Use Android Chrome on an HTTPS page');
  device=await navigator.bluetooth.requestDevice({filters:[{name:'MicroSquirt Dash'}],optionalServices:[uuid('11')]});device.addEventListener('gattserverdisconnected',disconnected);

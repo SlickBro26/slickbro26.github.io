@@ -10,7 +10,8 @@ Run from firmware: bash tests/run_host_tests.sh (C11 compiler, Node.js, Python 3
 - test_decode.c — legacy/realtime fields, custom mappings, signedness/byte order, stale data, invalid frames, wrap and injection events.
 - test_units.c — slot unit conversion and limits.
 - test_preferences.c — NVS migration, aliases, RGB, smoothing, precision, brightness, conditions, delay, grace, hysteresis, missing data and timer wrap.
-- test_page_fonts.c — packet validation, defaults, independent sizes, persistence and retries after NVS open/set/commit failure.
+- test_page_fonts.c — packet validation, defaults, independent sizes, persistence and retries after NVS open/set/commit failure; RC4 raised targets for every role and invalid-ID fallback.
+- test_rc4_fonts.py — static glyph-resource coverage and bitmap offsets, vertical text bounds, fixed-page default scaling and browser geometry contracts.
 - test_web.js — mocked DOM/GATT script, packets, palette, drafts, fonts, mapping, grouped RC2 writes, flash acknowledgement / timeout and password validation.
 - test_rc2.c — NVS open/set/commit failure injection, latest edit wins, coherent custom sensor snapshot, interrupted paired-record save journal replay, credential generation/recovery/validation, grouped gauge validation, padding, BLE session isolation, RC3 pairing and bond-replacement authorization policy, OTA deadlines and failure-order checks.
 - test_padding.c — exact regression for padding and unused string bytes falsely resetting EMA and alarm timers; fails against original source and passes on RC2.
@@ -186,3 +187,26 @@ RC2 hardware acceptance failed: white after OTA, power cycle recovered; subseque
 - [ ] Repeatedly enter/leave config after opening/closing dropdowns and font overlay; switch layouts over BLE while on each page including shrink/remap, check simulated I/O state persists after eviction and no stale pointers or clicks. Save and reload all settings, reconnect and power cycle.
 - [ ] While frozen, if Bluetooth remains connected, open Diagnostics (or refresh) and Download diagnostic snapshot BEFORE power cycling. Report request/load/refresh counts, sample age, cache and heap values. No need to deliberately provoke faults on the road.
 - [ ] Verify OTA report includes current build/ELF and clearly historical trace; OS reset reason, ABI and protected endpoint unchanged. Verify upgrade/rollback compatibility with stable V6.3, normal BLE reconnection and no lost NVS settings. Do not erase NVS or force image confirmation.
+
+## V6.4-rc.3 owner hardware acceptance — 2027-01-01
+
+Owner reported PASS for every item in the **18-item delivered checklist** for V6.4-rc.3 (source `218496cd8c8e091b7a4822f6f4eb2755b32053a7`, [build 53070787683](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/53070787683), previously verified delivered binary SHA-256 `969ec246e20fa20f54f6b69702dc8d303b4899c07e6d5e86fa9cc135b6723c32`). No independent device-flash hash, memory byte samples or timings supplied. The broader engineering gate above includes additional fault/bench conditions not separately reported; do not infer those were run.
+
+| Group | Owner-reported PASS |
+| --- | --- |
+| Startup and Bluetooth (5/5) | OTA installation and normal reboot without white screen; correct splash then functioning gauges; existing bond reconnect without passkey; webpage identifies V6.4-rc.3; Display → Pages supports count/layout configuration. |
+| Rendering and memory (6/6) | Valid internal RAM/PSRAM/LVGL readings; <=2 cached screen templates; 50 swipes through default pages in each direction with no freeze; six gauge pages covering all four layouts; adjacent identical layouts and rapid swipes; no continuing available-memory decline on same page pair. |
+| Functionality and reliability (7/7) | Gauge values match TunerStudio; alarm settings, smoothing, custom names and units after revisiting; no accidental I/O activation on swipe; day/night double-tap; config/dropdowns/font controls after eviction; settings retained after power cycle; OTA cancellation performs normal warm reboot. |
+
+**RC3 tested baseline restored; no V6.4 final release authorized.** Owner requested font sizes shifted up two positions next (RC4).
+
+## V6.4-rc.4 font regression and hardware gate
+
+Development scope is typography and text fitting only. Font indices and legacy/extra-page persistence unchanged. New scale test fails on RC3 at Small target equality and passes on RC4. Generated flash bitmap coverage and offsets, line-height fit, bar text/track clearance, RC4 versus RC3 browser preview/slot mapping and full host suites pass. The generated font translation unit also compiles with -Wall -Wextra -Werror against the exact LVGL v9.6.1 public font-header declarations (minimal host dependency stubs); this is not a target compile. No approved target build or real-device RC4 test yet.
+
+After owner-approved build, test parked:
+- [ ] OTA from RC3; verify saved font selections on all pages (including hidden ones), other settings and trusted bond retained. Verify correct RC4 build label; cold/warm startup and OTA cancel work.
+- [ ] Set each of the four sizes on all four gauge templates. Short readings should increase through the presets (including 34/48/64 px nominal maxima respectively for bars, dual/triple arcs and single arc). Check long names, negative numbers, 0–3 decimals, trailing zeros, below/beside/no units, °F/°C/% and stale --; no overlapping text or clipping in ordinary configured ranges. Long strings and constrained controls may use smaller fitted fonts.
+- [ ] Inspect four bars: aligned 310x13px tracks below enlarged text with unchanged pitch, no overlap with optional units or footer. Check both halves of dual layout and the three perimeter sweeps, all directions and warning colors.
+- [ ] Change independent font levels for six gauge pages, I/O and config over Bluetooth; compare each preview with physical geometry and approximate text size. Check config font overlay, long dropdown options, plus/minus and reset; confirm SAVE/reload/power cycle and hide/restore retain levels.
+- [ ] Compare settled Diagnostics memory before/after 50 cycles and rapid swipes at highest font sizes and on adjacent identical templates. Cache <=2, no new freeze/tearing or continuing memory loss; test first-boot rendering and OTA cancellation. Download live snapshot before power cycle if fault occurs.

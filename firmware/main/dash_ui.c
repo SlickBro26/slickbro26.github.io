@@ -84,8 +84,8 @@ static uint32_t color_cache[DASH_VIEW_COUNT][DASH_GAUGES_PER_PAGE];
 
 static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN;
 
-/* Preserve every original bounding box. Font roles are registered at creation
- * and refitted only when a preset or a label's actual text changes. */
+/* Register text bounds at creation; refit only when a preset, placement or
+ * actual label text changes. Larger RC4 presets use the available text area. */
 typedef struct {
     lv_obj_t *label;
     uint8_t page, base;
@@ -100,7 +100,11 @@ static lv_obj_t *font_level_text[DASH_PAGE_COUNT];
 static const char *const font_level_names[]={"SMALL","DEFAULT","LARGE","X-LARGE"};
 
 typedef struct { unsigned px; const lv_font_t *font; } font_choice_t;
+LV_FONT_DECLARE(dash_font_montserrat_56)
+LV_FONT_DECLARE(dash_font_montserrat_64)
 static const font_choice_t font_choices[] = {
+    {64,&dash_font_montserrat_64},
+    {56,&dash_font_montserrat_56},
 #if LV_FONT_MONTSERRAT_48
     {48,&lv_font_montserrat_48},
 #endif
@@ -163,9 +167,7 @@ static const lv_font_t *font_fit(lv_obj_t *obj,const char *text,unsigned target,
 }
 static void apply_label_font(const font_label_t *entry) {
     uint8_t level=applied_fonts[entry->page];
-    const lv_font_t *font;
-    if(level==PAGE_FONT_DEFAULT && !gauge_view(entry->page))font=font_at_or_below(entry->base);
-    else font=font_fit(entry->label,lv_label_get_text(entry->label),
+    const lv_font_t *font=font_fit(entry->label,lv_label_get_text(entry->label),
                   page_font_target_size(entry->base,level),entry->max_w,entry->max_h);
     if(lv_obj_get_style_text_font(entry->label,LV_PART_MAIN)!=font)
         lv_obj_set_style_text_font(entry->label,font,LV_PART_MAIN);
@@ -188,7 +190,7 @@ static void apply_dropdown_font(lv_obj_t *dd) {
     if(!dd) return;
     uint8_t level=applied_fonts[3];
     lv_obj_t *list=lv_dropdown_get_list(dd);
-    if(level==PAGE_FONT_DEFAULT || level>=PAGE_FONT_LEVEL_COUNT) {
+    if(level>=PAGE_FONT_LEVEL_COUNT) {
         lv_obj_remove_local_style_prop(dd,LV_STYLE_TEXT_FONT,LV_PART_MAIN);
         if(list) {
             lv_obj_remove_local_style_prop(list,LV_STYLE_TEXT_FONT,LV_PART_MAIN);
@@ -201,9 +203,20 @@ static void apply_dropdown_font(lv_obj_t *dd) {
     lv_dropdown_get_selected_str(dd,text,sizeof(text));
     const lv_font_t *f=font_fit(dd,text,size,193,28);
     lv_obj_set_style_text_font(dd,f,LV_PART_MAIN);
-    if(list) {
+    if(list && lv_dropdown_is_open(dd)) {
         /* All choices share one popup font, independent of the selected row. */
+        const char *options=lv_dropdown_get_options(dd);
         const lv_font_t *list_font=font_at_or_below(size);
+        /* Fit all popup rows to the original width, not only the selected row.
+         * Width is measured separately from the dropdown's one-line height. */
+        for(unsigned i=0;i<sizeof(font_choices)/sizeof(font_choices[0]);i++){
+            const font_choice_t *candidate=&font_choices[i];
+            if(candidate->px>size)continue;
+            lv_point_t extent;
+            lv_text_get_size(&extent,options,candidate->font,
+                lv_obj_get_style_text_letter_space(list,LV_PART_MAIN),0,32767,LV_TEXT_FLAG_EXPAND);
+            if(extent.x<=211){list_font=candidate->font;break;}
+        }
         lv_obj_set_style_text_font(list,list_font,LV_PART_MAIN);
         lv_obj_set_style_text_font(list,list_font,LV_PART_SELECTED);
     }
@@ -310,9 +323,9 @@ static void build_screen1(void)
 
     /* Mirrored half-moon gauges: RPM above the centerline, boost below. */
     rpm_arc = make_arc(s, 23, 23, 420, 205, 335, C_CYAN);
-    rpm_value = make_label(s, "--", 148, 112, 170, 42, 28, C_TEXT);
-    slot_units[0] = make_label(s, "RPM", 158, 153, 150, 20, 14, C_MUTED);
-    slot_titles[0] = make_label(s, "RPM", 98, 188, 270, 22, 16, C_CYAN);
+    rpm_value = make_label(s, "--", 102, 96, 262, 56, 28, C_TEXT);
+    slot_units[0] = make_label(s, "RPM", 148, 154, 170, 26, 14, C_MUTED);
+    slot_titles[0] = make_label(s, "RPM", 98, 184, 270, 30, 16, C_CYAN);
 
     lv_obj_t *center_line = lv_obj_create(s);
     lv_obj_remove_style_all(center_line);
@@ -321,10 +334,10 @@ static void build_screen1(void)
     lv_obj_set_style_bg_color(center_line, C_PANEL, 0);
     lv_obj_set_style_bg_opa(center_line, LV_OPA_COVER, 0);
 
-    slot_titles[1] = make_label(s, "BOOST", 98, 240, 270, 22, 16, C_ORANGE);
+    slot_titles[1] = make_label(s, "BOOST", 98, 244, 270, 30, 16, C_ORANGE);
     /* Unit label is updated when channel assignment changes. */
-    slot_units[1] = make_label(s, "PSI", 158, 265, 150, 20, 14, C_MUTED);
-    boost_value = make_label(s, "--", 148, 286, 170, 42, 28, C_TEXT);
+    slot_units[1] = make_label(s, "PSI", 148, 278, 170, 26, 14, C_MUTED);
+    boost_value = make_label(s, "--", 102, 306, 262, 56, 28, C_TEXT);
     boost_arc = make_arc(s, 23, 23, 420, 25, 155, C_ORANGE);
     lv_arc_set_mode(boost_arc, LV_ARC_MODE_REVERSE);
     lv_arc_set_value(boost_arc, 0);
@@ -340,14 +353,16 @@ static void build_screen2(void)
     lv_color_t colors[4] = {C_GREEN, C_CYAN, C_ORANGE, C_CYAN};
     for (int i = 0; i < 4; ++i) {
         int y = 72 + i * 84;
-        bar_titles[i] = make_label(s, names[i], 68, y, 190, 18, 14, C_MUTED);
-        bar_values[i] = make_label(s, "--", 255, y - 7, 140, 32, 24, C_TEXT);
+        bar_titles[i] = make_label(s, names[i], 78, y - 2, 154, 32, 14, C_MUTED);
+        bar_values[i] = make_label(s, "--", 234, y - 17, 148, 62, 24, C_TEXT);
         lv_obj_set_style_text_align(bar_values[i], LV_TEXT_ALIGN_RIGHT, 0);
-        bar_units[i]=make_label(s,"",255,y+10,140,18,14,C_MUTED);
+        bar_units[i]=make_label(s,"",234,y+21,148,24,14,C_MUTED);
         lv_obj_set_style_text_align(bar_units[i],LV_TEXT_ALIGN_RIGHT,0);
         lv_obj_set_hidden(bar_units[i],true);
         bars[i] = lv_bar_create(s);
-        lv_obj_set_pos(bars[i], 78, y + 28);
+        /* Keep the existing row pitch and bar length; reserve room above for
+         * the larger reading and optional second-line unit. */
+        lv_obj_set_pos(bars[i], 78, y + 46);
         lv_obj_set_size(bars[i], 310, 13);
         lv_bar_set_range(bars[i], 0, 100);
         lv_bar_set_mode(bars[i], LV_BAR_MODE_RANGE);
@@ -376,9 +391,9 @@ static lv_obj_t *make_sweep(lv_obj_t *s,int x,int y,int size,int width,lv_color_
 static void build_single(void) {
     lv_obj_t *s=screens[DASH_VIEW_ONE];
     single.arc=make_sweep(s,23,23,420,14,C_CYAN);
-    single.title=make_label(s,"",86,139,294,30,20,C_CYAN);
-    single.value=make_label(s,"--",67,184,332,66,36,C_TEXT);
-    single.unit=make_label(s,"",123,258,220,30,20,C_MUTED);
+    single.title=make_label(s,"",86,130,294,38,20,C_CYAN);
+    single.value=make_label(s,"--",50,174,366,82,36,C_TEXT);
+    single.unit=make_label(s,"",113,260,240,38,20,C_MUTED);
     make_footer(s,DASH_VIEW_ONE);
 }
 static void build_triple(void) {
@@ -389,17 +404,17 @@ static void build_triple(void) {
     triple[0].arc=make_arc(s,23,23,420,190,350,C_CYAN);
     triple[1].arc=make_arc(s,23,23,420,100,170,C_CYAN);
     triple[2].arc=make_arc(s,23,23,420,10,80,C_CYAN);
-    triple[0].value=make_label(s,"--",108,100,250,42,28,C_TEXT);
-    triple[0].unit=make_label(s,"",158,144,150,20,14,C_MUTED);
-    triple[0].title=make_label(s,"",98,170,270,22,16,C_CYAN);
+    triple[0].value=make_label(s,"--",108,84,250,56,28,C_TEXT);
+    triple[0].unit=make_label(s,"",148,142,170,26,14,C_MUTED);
+    triple[0].title=make_label(s,"",98,170,270,30,16,C_CYAN);
     for(unsigned i=1;i<3;i++){
         /* Reverse the two bottom sweeps so all three fill left to right. */
         lv_arc_set_mode(triple[i].arc,LV_ARC_MODE_REVERSE);
         lv_arc_set_value(triple[i].arc,0);
-        int x=i==1?58:248;
-        triple[i].title=make_label(s,"",x,257,160,20,14,C_CYAN);
-        triple[i].value=make_label(s,"--",x,282,160,34,28,C_TEXT);
-        triple[i].unit=make_label(s,"",x+12,321,136,20,14,C_MUTED);
+        int x=i==1?62:252;
+        triple[i].title=make_label(s,"",x,248,152,28,14,C_CYAN);
+        triple[i].value=make_label(s,"--",x,278,152,56,28,C_TEXT);
+        triple[i].unit=make_label(s,"",x+22,336,108,26,14,C_MUTED);
     }
     make_footer(s,DASH_VIEW_THREE);
 }
@@ -891,14 +906,14 @@ static void apply_unit_layout(dash_view_t view,unsigned i,uint8_t placement){
     bool separate=placement==UNIT_BELOW || (placement==UNIT_ORIGINAL && !is_bar);
     if(view==DASH_VIEW_TWO){
         lv_obj_set_hidden(slot_units[i],!separate);
-        lv_obj_set_y(slot_units[i],i==0?153:placement==UNIT_BELOW?329:265);
+        lv_obj_set_y(slot_units[i],i==0?154:placement==UNIT_BELOW?364:278);
     }else if(is_bar){
         int y=72+(int)i*84;
         lv_obj_set_hidden(bar_units[i],!separate);
-        lv_obj_set_y(bar_values[i],separate?y-12:y-7);
-        lv_obj_set_height(bar_values[i],separate?22:32);
+        lv_obj_set_y(bar_values[i],y-17);
+        lv_obj_set_height(bar_values[i],separate?38:62);
         for(unsigned j=0;j<font_label_count;j++)if(font_labels[j].label==bar_values[i]){
-            font_labels[j].max_h=separate?22:32;apply_label_font(&font_labels[j]);break;
+            font_labels[j].max_h=separate?38:62;apply_label_font(&font_labels[j]);break;
         }
     }else{
         arc_widgets_t *w=view==DASH_VIEW_ONE?&single:&triple[i];

@@ -65,12 +65,20 @@ int main(void) {
     assert(page_fonts_set(0,2));fail_stage=3;page_fonts_save_pending();
     assert(page_fonts_set(0,0));fail_stage=0;page_fonts_save_pending();
     page_fonts_init();expect(0,1,1,1);
+    /* RC4 preserves all four IDs and raises each target by two steps.
+       The first two equal RC3's Large/Extra large; the other two extend them. */
     const unsigned roles[]={14,16,20,28,36};
+    const unsigned old_large[]={16,18,22,32,40};
+    const unsigned old_extra[]={18,20,26,36,48};
+    const unsigned new_large[]={20,22,30,40,56};
+    const unsigned new_extra[]={22,24,34,48,64};
     for(unsigned i=0;i<sizeof(roles)/sizeof(roles[0]);i++) {
-        assert(page_font_target_size(roles[i],1)==roles[i]);
-        assert(page_font_target_size(roles[i],0)<roles[i]);
-        assert(page_font_target_size(roles[i],2)>roles[i]);
-        assert(page_font_target_size(roles[i],3)>page_font_target_size(roles[i],2));
+        assert(page_font_target_size(roles[i],0)==old_large[i]);
+        assert(page_font_target_size(roles[i],1)==old_extra[i]);
+        assert(page_font_target_size(roles[i],2)==new_large[i]);
+        assert(page_font_target_size(roles[i],3)==new_extra[i]);
+        assert(page_font_target_size(roles[i],255)==old_extra[i]);
+        assert(old_extra[i]<new_large[i] && new_large[i]<new_extra[i]);
     }
     puts("Independent page fonts, default sizing, validation, NVS persistence and reset tests passed.");
 }

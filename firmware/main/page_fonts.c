@@ -53,9 +53,11 @@ void page_fonts_reset(void) {
     page_fonts_replace(defaults);
 }
 unsigned page_font_target_size(unsigned original,uint8_t level) {
-    static const unsigned px[4][4]={{12,14,16,18},{14,16,18,20},{16,20,22,26},{24,28,32,36}};
+    /* Shift each existing size selection by two steps, retaining its saved ID.
+     * Small/Default now equal RC3 Large/Extra large; extend Large/Extra large. */
+    static const unsigned px[4][4]={{16,18,20,22},{18,20,22,24},{22,26,30,34},{32,36,40,48}};
     if(level>=PAGE_FONT_LEVEL_COUNT) level=PAGE_FONT_DEFAULT;
-    if(original>=36){static const unsigned single[4]={28,36,40,48};return single[level];}
+    if(original>=36){static const unsigned single[4]={40,48,56,64};return single[level];}
     unsigned role=original>=28?3:original>=20?2:original>=16?1:0;
     return px[role][level];
 }

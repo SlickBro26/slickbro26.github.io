@@ -13,7 +13,8 @@ Phone Web Bluetooth → NimBLE GATT callbacks → validated shared configuration
 | ecu_data.c / realtime_fields.inc | Simple and realtime decoding, timestamps, cached frames, custom mappings, snapshot/freshness and derived boost. |
 | gauge_config.c | Stable 130 channel IDs and defaults, base settings, NVS migration, units and derived channel access. |
 | dash_preferences.c | Shared RGB palette, names, per-slot precision/unit placement/smoothing, alarm gates and timing, brightness, NVS. This is the single alarm/color implementation used by the UI. |
-| page_fonts.c | Original four independent font presets, legacy font packet, deferred NVS persistence. |
+| page_fonts.c | Four independent font presets (RC4 raises pixel targets; same IDs), legacy font packet, deferred NVS persistence. |
+| dash_fonts_large.c | RC4 static 56/64 px Montserrat readout glyphs, flash-resident; generator offline only. |
 | dash_layout.c | V6.4 validated page count/layout, stable slot mapping, extra-page font preferences and per-slot fill direction; versioned records and deferred saves. |
 | custom_sensors.c | Save/load 12 custom CAN mappings and injection events. |
 | dash_lvgl_memory.c | Add 64 KiB PSRAM to the existing 64 KiB LVGL builtin allocation pool before creating UI templates, under BSP lock. Fail startup without consuming DMA memory if unavailable. |

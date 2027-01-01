@@ -13,8 +13,9 @@ See [AGENTS.md](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/AGE
 | | Version | Status |
 | --- | --- | --- |
 | Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; hardware validation pending |
-| [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner hardware testing pending |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 startup rollback and RC2 display freeze reported; RC3 bounded screen cache and Bluetooth diagnostics ready for hardware testing |
+| [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner reported startup rollback |
+| [RC3 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/53070787683) | **[V6.4-rc.3](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.3)** | On-demand two-template cache; deferred swipes; live Bluetooth memory and exact firmware identity; hardware validation pending |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
@@ -88,7 +89,7 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The approved V6.4-rc.1 frontend is published at the canonical URL for hardware testing (2026-12-31). Optional characteristics are discovered after connection: V6.3 retains its six-position configuration, authentication and OTA password controls; the new page layouts, per-gauge fill direction and connection-time CAN snapshot preview require V6.4 firmware. Firmware that does not provide a snapshot displays `--` rather than fabricated preview data. This website-only update does not release V6.4 or change the stable V6.3 binary. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The owner-approved V6.4-rc.3 frontend replaces the RC1 frontend at the canonical URL for hardware testing (2026-12-31). The read-only Diagnostics tab reports explicit running firmware/ELF identity, internal/DMA/PSRAM and LVGL allocator memory, transition counters, and a downloadable snapshot; an authenticated compatibility bridge handles previously cached Bluetooth attributes. Optional characteristics are discovered after connection: V6.3 retains its six-position configuration, authentication and OTA password controls; the new page layouts, per-gauge fill direction and connection-time CAN snapshot preview require V6.4 firmware. Firmware that does not provide a snapshot displays `--` rather than fabricated preview data. This website-only update does not release V6.4 or change the stable V6.3 binary. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
 
 ### Firmware updates
 
@@ -140,7 +141,7 @@ The project uses a major.minor version system. Major increments mark new capabil
 | V6.1 | Individual page font configuration and version metadata |
 | **V6.2** | Gauge smoothing, precision, naming, unit placement, brightness profiles, conditional alarms, RGB colors and reorganized Bluetooth UI |
 | **V6.3** | Stable (owner accepted): dark splash startup, configuration and OTA reliability, authenticated Bluetooth with persistent phone bonding, pinned dependencies and regression coverage |
-| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1 target build passed, hardware acceptance pending |
+| **V6.4 — development** | Configurable 1–6 gauge pages, four layouts, 24 stable position IDs, per-gauge fill direction, true-geometry previews with connection-time CAN readings; RC1/RC2 failures remain open; RC3 cache and diagnostics ready for hardware testing |
 
 The [full changelog](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/firmware/CHANGELOG.md) also records the original sequential package names so earlier project downloads remain identifiable.
 
@@ -168,7 +169,8 @@ The [full changelog](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.
 - [x] Owner approved V6.4-rc.1 development build on December 31, 2026.
 - [x] [V6.4-rc.1 target build passed](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) on December 31, 2026; all host tests, locked dependencies and artifact checks passed. No project-source compiler warnings.
 - [ ] Complete [V6.4 hardware acceptance](https://github.com/SlickBro26/slickbro26.github.io/blob/v6.4/docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
-- [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing.
+- [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing (archived in branch history).
+- [x] Replace the public frontend with the exact RC3 frontend after approved target build; verify live diagnostics and existing-bond page configuration on hardware.
 - [ ] Obtain separate approval before publishing stable V6.4.
 
 ### V7.0 — CAN expansion

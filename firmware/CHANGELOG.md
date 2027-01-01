@@ -61,3 +61,6 @@ future release; the boot log prints the embedded application version.
 
 - Refined the three-gauge template to a shared outer circle (one upper half, two lower quarters, three uniform gaps), with all three sweeps filling left to right. Other templates and settings unchanged. Added source geometry regression and hardware check.
 - Added per-position fill direction for all 24 gauge slots with independent NVS persistence; Bluetooth previews now use the selected template geometry and a single fresh-CAN snapshot captured at connection, never a fabricated reading. Existing wire records and layout defaults preserved. Direction and snapshot host regressions pass; graphical browser, target and hardware validation remain pending.
+
+## V6.4-diagnostic.1 (experiment, not RC2 or stable release)
+RC1 runtime preserved with V6.3-compatible diagnostic capture and reader; CI requires matching RTC mailbox ABI. No root cause fix yet.

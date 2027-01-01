@@ -10,6 +10,7 @@ Start with [project rules](../AGENTS.md) and [project overview](../README.md). T
 | [BLE protocol](BLE_PROTOCOL.md) | GATT records, frontend, persistence and compatibility |
 | [V6.4 gauge layouts](V6.4_LAYOUTS.md) | Layout preview, page/slot identity, configuration and persistence |
 | [Known issues](KNOWN_ISSUES.md) | Open risks, resolved issues and regression links |
+| [Remote diagnostics](REMOTE_DIAGNOSTICS.md) | Instrumented RC1 reproduction and verified recovery mailbox ABI |
 | [Testing](TESTING.md) | Automated tests, hardware acceptance and release checklist |
 | [Code review](CODE_REVIEW_V6.3.md) | V6 closeout audit, pruning rationale and deferred changes |
 | [RC2 review](RC2_REVIEW.md) | Stabilization changes, executed tests and pending verification |

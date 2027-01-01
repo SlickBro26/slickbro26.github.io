@@ -24,7 +24,15 @@ const path=require('node:path');
     const mk=(n)=>({async readValue(){let b;
        if(n==='12')b=u([slot]);if(n==='13')b=get('g'+slot,()=>makeGauge(slot));if(n==='14')b=get('c'+customSlot,()=>makeCustom(customSlot));
        if(n==='15')b=get('engine',()=>u(4));if(n==='16')b=get('fonts',()=>u([1,1,1,1,1]));
-       if(n==='17')b=get('p'+kind+':'+index,()=>makePref(kind,index));
+       if(n==='17'){
+         if(window.mockRc3&&kind===5){b=u(184);b.set([1,5,0,1]);setName(b,4,'6.4-rc.3');b[36]=0x42;
+           for(const off of [68,84,100]){v(b).setUint32(off,3000,true);v(b).setUint32(off+4,2000,true);v(b).setUint32(off+8,1000,true);v(b).setUint32(off+12,1500,true)}
+           [131072,98304,71680,33792,27,8000,2,2,1,2,2,0,5,2,1,9000,3].forEach((x,i)=>v(b).setUint32(116+4*i,x,true));
+         }else if(window.mockRc3&&kind===6)b=get('layout',()=>u([1,2,2,4,2,2,2,2,1,1,1,1]));
+         else if(window.mockRc3&&kind===7)b=get('fill'+slot,()=>u([1,slot,0]));
+         else if(window.mockRc3&&kind===8){const count=Math.min(48,130-index*48);b=u(3+4*count);b.set([1,index,count]);for(let i=0;i<count;i++)v(b).setFloat32(3+4*i,({0:3200,14:16.25,23:50})[48*index+i]??NaN,true)}
+         else b=get('p'+kind+':'+index,()=>makePref(kind,index));
+       }
        if(n==='19')b=u(Array.from('mock-pass-123456',c=>c.charCodeAt(0)));
        if(n==='1c')b=get('fill'+slot,()=>u([1,slot,0]));
        if(n==='1d'){const count=Math.min(48,130-block*48);b=u(3+4*count);b.set([1,block,count]);for(let i=0;i<count;i++)v(b).setFloat32(3+i*4,({0:3200,14:16.25,23:50})[48*block+i]??NaN,true)}
@@ -33,16 +41,16 @@ const path=require('node:path');
        if(n==='14'){if(b.length===1)customSlot=b[0];else save('c'+customSlot,b)}
        if(n==='1c')save('fill'+slot,b);if(n==='1d')block=b[0];if(n==='15')save('engine',b);if(n==='16')save('fonts',b);if(n==='1b')save('layout',b);
        if(n==='18'){const i=b[1];save('g'+i,b.slice(0,34));save('p0:'+i,b.slice(34,56));save('p1:'+(i*2),b.slice(56,81));save('p1:'+(i*2+1),b.slice(81));}
-       if(n==='17'){if(b.length===2){kind=b[0];index=b[1]}else{if(b[1]!==kind||b[2]!==index)throw Error('Wrong preference selection');save('p'+kind+':'+index,b)}}}});
+       if(n==='17'){if(b.length===2){kind=b[0];index=b[1]}else if(window.mockRc3&&kind===6)save('layout',b);else if(window.mockRc3&&kind===7)save('fill'+slot,b);else{if(b[1]!==kind||b[2]!==index)throw Error('Wrong preference selection');save('p'+kind+':'+index,b)}}}});
     let disconnect;
-    const service={async getCharacteristic(id){const n=id.slice(6,8);if(!window.mockModern&&['18','19','1a','1b','1c','1d'].includes(n))throw new DOMException('Not found','NotFoundError');return mk(n)}};
+    const service={async getCharacteristic(id){const n=id.slice(6,8);if((!window.mockModern&&['18','19','1a','1b','1c','1d'].includes(n))||(window.mockRc3&&['1b','1c','1d'].includes(n)))throw new DOMException('Not found','NotFoundError');return mk(n)}};
     const device={addEventListener(n,f){disconnect=f},gatt:{async connect(){return {async getPrimaryService(){return service}}},disconnect(){disconnect?.()}}};
     Object.defineProperty(navigator,'bluetooth',{value:{async requestDevice(){return device}},configurable:true});
     window.mockWrites=writes;
   });
   await page.goto('file://'+path.resolve('web/index.html'));
   await page.locator('#connect').click();
-  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Connected'));
+  await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Version unverified')&&document.querySelector('#connect').textContent==='Disconnect');
   assert.equal(await page.locator('#save').isEnabled(),true);
   assert.equal(await page.locator('#channel option').count(),130);
   // Gauge formatting and drafts survive switching positions.
@@ -140,6 +148,17 @@ const path=require('node:path');
   await page.locator('#extraFont3').selectOption('3');await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
   writes=await page.evaluate(()=>window.mockWrites);assert.equal(get('layout')[11],3);
   await page.locator('#connect').click();assert.equal(await page.locator('#pagesTab').isHidden(),true);
+  // RC3 reports identity even when an older bonded phone cannot discover new UUIDs.
+  await page.evaluate(()=>{window.mockRc3=true});
+  await page.locator('#connect').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('V6.4-rc.3'));
+  await page.locator('[data-tab=display]').click();assert.equal(await page.locator('#pagesTab').isVisible(),true);
+  await page.locator('[data-tab=diagnostics]').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  assert.equal(await page.locator('#diagBuild').textContent(),'V6.4-rc.3');
+  assert.equal(await page.locator('#diagCache').textContent(),'2');
+  assert.equal(await page.locator('#save').isHidden(),true);
+  assert.match(await page.locator('#diagFresh').textContent(),/stale/);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.locator('#diagAuto').uncheck();await page.locator('#connect').click();
   assert.deepEqual(errors,[]);
   console.log('Mobile Chromium mock-GATT tests passed: gauge drafts, precision, conditional alarms, RGB palette, brightness, fonts, aliases, CAN mapping, injector duty, V6.4 dynamic pages and hidden drafts, disconnect.');
  }finally{await browser.close()}

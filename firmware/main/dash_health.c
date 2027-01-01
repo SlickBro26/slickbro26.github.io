@@ -81,7 +81,7 @@ esp_err_t dash_health_report(dash_diag_emit_t emit,void *ctx){
     char line[256],sha[65];esp_err_t e;
     for(unsigned i=0;i<32;i++)snprintf(sha+2*i,3,"%02x",p[36+i]);
 #define SEND(...) do{snprintf(line,sizeof(line),__VA_ARGS__);e=emit(ctx,line);if(e!=ESP_OK)return e;}while(0)
-    SEND("Current build: %s\nCurrent ELF SHA-256: %s\n",(const char*)p+4,sha);
+    SEND("Current build: %.31s\nCurrent ELF SHA-256: %.64s\n",(const char*)p+4,sha);
     static const char *const names[]={"Internal heap","PSRAM heap","Internal DMA subset"};
     for(unsigned i=0;i<3;i++){
         const uint8_t *m=p+68+i*16;

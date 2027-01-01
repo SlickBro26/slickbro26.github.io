@@ -68,7 +68,7 @@ assert "screens[DASH_VIEW_COUNT]" in ui_all
 assert "dash_layout_next(&layout" in ui_all
 assert "dash_layout_slot((unsigned)active_screen,i)" in ui_all
 assert "ble_config_allow_pairing(active_view()==DASH_VIEW_CONFIG)" in ui_all
-assert "if(active_screen>=layout.count || splash_visible)return" in ui_all
+assert "if(active_screen>=layout.count || splash_visible || pending_page>=0)return" in ui_all
 assert "lv_scr_load(screens[active_screen])" not in ui_all
 assert "lv_scr_load_anim" not in ui_all
 assert "bool layout=dash_layout_save_pending();" in source("settings_sync.c")

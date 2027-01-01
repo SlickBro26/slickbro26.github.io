@@ -69,3 +69,8 @@ RC1 runtime preserved with V6.3-compatible diagnostic capture and reader; CI req
 - V6.4-diagnostic.1 reproduced startup crash with matching ELF, preserved rollback record and returned to V6.3 diagnostic. Decoded LoadProhibited in LVGL background-arc radius mask.
 - Fix pinned LVGL circle-cache invalidation after allocation failure through generated source; retain dependency lock. Add 64 KiB PSRAM LVGL pool and synchronous first gauge refresh before OTA confirmation. Host fault-injection and startup contract tests pass; target and hardware checks pending.
 - Preserve lightweight remote diagnostics and matching ELF/ABI verification in future normal builds. No gauge geometry, BLE interface, partition or release changes.
+
+### V6.4-rc.3 development — display reliability
+- RC2 target passed, but owner reported a white-screen reboot and later partial screen freeze while Bluetooth still responded; no new panic captured.
+- On-demand two-template cache, deferred swipes, four active gauge runtime states, reduced redundant style writes, per-boot health counters and lock-independent authenticated memory diagnostics. Owner approved off-screen alarms suspended; saved settings unchanged.
+- Explicit build identity and GATT cache compatibility bridge, append standard Service Changed; preserve existing UUIDs/records/bonds. Host tests pass; physical acceptance pending.

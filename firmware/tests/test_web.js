@@ -151,6 +151,38 @@ const set=(id,v)=>get(id).value=v;
  corruptSnapshot=true;await assert.rejects(run('loadCanSnapshot()'),/Invalid CAN snapshot/);
  assert.equal(run('snapshotValues'),null);
  delete sandbox.mocks.snapshot;delete sandbox.mocks.fill;await run('loadCanSnapshot()');
+ // RC3: a cached V6.3 service listing can still configure V6.4 through prefs.
+ const health=b(184);health.set([1,5,0,1]);health.set(Array.from('6.4-rc.3',c=>c.charCodeAt(0)),4);health[36]=0x42;
+ for(const off of [68,84,100]){v(health).setUint32(off,3000,true);v(health).setUint32(off+4,2000,true);v(health).setUint32(off+8,1000,true);v(health).setUint32(off+12,1500,true)}
+ [131072,98304,71680,33792,27,8000,2,2,1,2,2,0,5,2,1,9000,3].forEach((x,i)=>v(health).setUint32(116+4*i,x,true));
+ const oldRead=sandbox.mocks.prefs.readValue,oldWrite=sandbox.mocks.prefs.writeValueWithResponse;
+ sandbox.mocks.prefs.readValue=async()=>{
+  if(kind===5)return v(health);
+  if(kind===6)return v(records.get('layout'));
+  if(kind===7)return v(records.get('fill'+slot)||Uint8Array.of(1,slot,0));
+  if(kind===8){const count=Math.min(48,130-index*48),x=b(3+4*count);x.set([1,index,count]);for(let i=0;i<count;i++)v(x).setFloat32(3+4*i,i+index*48===0?4500:NaN,true);return v(x)}
+  return oldRead();
+ };
+ sandbox.mocks.prefs.writeValueWithResponse=async x=>{
+  if(x.length===2){kind=x[0];index=x[1];return}
+  if(kind===6){write('layout',x);return}
+  if(kind===7){assert.equal(x[1],slot);write('fill'+slot,x);return}
+  return oldWrite(x);
+ };
+ delete sandbox.mocks.pageLayout;delete sandbox.mocks.fill;delete sandbox.mocks.snapshot;
+ const identity=await run('readHealth()');assert.equal(identity.version,'6.4-rc.3');assert.equal(identity.lvgl.ageMs,8000);assert.equal(identity.refreshes,1);
+ assert.equal(identity.heaps[0].allocated,1000);run('healthAvailable=true;applyHealthBridge()');
+ await run('loadDiagnostics()');assert.equal(get('diagBuild').textContent,'V6.4-rc.3');assert.match(get('diagFresh').textContent,/stale/);
+ assert.equal(get('diagCache').textContent,'2');assert.equal(get('diagRendered').textContent,'1');
+ await run('loadPages()');assert.equal(get('pageCount').value,'6');
+ set('pageCount',3);await run('savePages()');assert.equal(records.get('layout')[1],3);
+ await run('loadCanSnapshot()');assert.equal(run('snapshotValues[0]'),4500);
+ await run('chars.slot.writeValueWithResponse(Uint8Array.of(0))');
+ await run('chars.fill.writeValueWithResponse(Uint8Array.of(1,0,1))');assert.deepEqual(Array.from(records.get('fill0')),[1,0,1]);
+ await run('chars.fill.readValue()');
+ sandbox.badHealth=health.slice();sandbox.badHealth[3]=2;assert.throws(()=>run('decodeHealth(badHealth)'),/Invalid diagnostic/);
+ delete sandbox.mocks.snapshot;delete sandbox.mocks.fill;delete sandbox.mocks.pageLayout;
+ sandbox.mocks.prefs.readValue=oldRead;sandbox.mocks.prefs.writeValueWithResponse=oldWrite;
  // Old firmware still exposes exactly six original gauge IDs.
  delete sandbox.mocks.pageLayout;await run('applyLayoutRecord(null)');assert.equal(get('slot').items.length,6);
  assert.equal(get('slot').items.at(-1).value,'5');

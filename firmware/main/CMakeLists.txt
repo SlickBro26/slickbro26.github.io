@@ -4,6 +4,8 @@ idf_component_register(
         "dash_diag.c"
         "dash_diag_record.c"
         "dash_ui.c"
+        "dash_screen_cache.c"
+        "dash_health.c"
         "dash_lvgl_memory.c"
         "splash_image.c"
         "gauge_config.c"
@@ -27,3 +29,14 @@ idf_component_register(
 
 # Preserve the native panic handler; capture only bounded PC/SP metadata first.
 target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+
+# CI writes this ignored file from a validated workflow input before compilation.
+set(DASH_BUILD_SUFFIX "")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../build-candidate.txt")
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../build-candidate.txt" DASH_CANDIDATE LIMIT_COUNT 1)
+    if(NOT DASH_CANDIDATE MATCHES "^rc\\.[1-9][0-9]*$")
+        message(FATAL_ERROR "Invalid candidate identifier")
+    endif()
+    set(DASH_BUILD_SUFFIX "-${DASH_CANDIDATE}")
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE DASH_BUILD_SUFFIX="${DASH_BUILD_SUFFIX}")

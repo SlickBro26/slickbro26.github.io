@@ -26,3 +26,7 @@ Updated 2026-12-30 after the owner reported all delivered RC3 hardware checks pa
 | GitHub Actions Node runtime | RC1 build succeeded, but Actions logged Node.js runtime deprecation notices for checkout and upload-artifact. Review action upgrades separately; no dependency or workflow versions changed for RC1. |
 
 Do not infer fixes are complete because a warning disappeared or host test passed. For each issue fixed, retain its regression test and update this file. No new vehicle control or CAN expansion behavior is enabled.
+
+## V6.4-rc.2 follow-up (2026-12-31)
+- Release blocker: RC2 compiled, checksum and ABI verified, but hardware froze on swipe; Bluetooth still responded, and OTA cancel warm reboot worked. RC2 did not produce a new captured panic. RC3 reduces live screen allocations, defers transitions, bounds runtime state, minimizes redraws and adds lock-independent diagnostics. Host regression suite passes, physical stability not yet proven.
+- RC2 webpage inferred V6.3 from missing GATT layout characteristic despite prior diagnostic identifying running 6.4. Cached discovery is a hypothesis. RC3 adds explicit build/ELF identity, appended standard GATT Service Changed, authenticated legacy-handle bridge, and diagnostics tab. Existing bonds must be verified on hardware. See [RC3 hardware gate](TESTING.md#v64-rc3-hardware-gate--display-freeze--memory--ble-discovery).

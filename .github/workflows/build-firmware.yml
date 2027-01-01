@@ -22,6 +22,13 @@ jobs:
         uses: actions/checkout@v4
       - name: Run host regression tests
         run: bash firmware/tests/run_host_tests.sh
+      - name: Embed validated candidate identity
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -euo pipefail
+          [[ -z "$CANDIDATE" || "$CANDIDATE" =~ ^rc\.[1-9][0-9]*$ ]]
+          if [[ -n "$CANDIDATE" ]]; then printf '%s\n' "$CANDIDATE" > firmware/build-candidate.txt; fi
       - name: Build ESP32-S3 application with ESP-IDF v6.1
         uses: espressif/esp-idf-ci-action@v1
         with:
@@ -44,13 +51,17 @@ jobs:
           size="$(stat -c%s "$source")"
           test "$size" -le 6291456
           python3 - "$version" <<'PY'
-          import json, sys
+          import json, os, sys
           with open("firmware/build/project_description.json") as f:
               desc = json.load(f)
           assert desc["target"] == "esp32s3", desc["target"]
           assert desc["project_version"] == sys.argv[1], desc["project_version"]
           with open("firmware/build/megasquirt_amoled_dash.bin", "rb") as f:
-              assert f.read(1) == b"\xe9", "Not an ESP application image"
+              image=f.read()
+              assert image[:1] == b"\xe9", "Not an ESP application image"
+              candidate=os.environ.get("CANDIDATE","")
+              if candidate:
+                  assert ("-"+candidate).encode()+b"\0" in image, "Missing embedded candidate identity"
           PY
           mkdir -p dist
           [[ -z "$CANDIDATE" || "$CANDIDATE" =~ ^rc\.[1-9][0-9]*$ ]]

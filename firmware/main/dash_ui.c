@@ -1,5 +1,7 @@
 #include "dash_ui.h"
 #include "dash_lvgl_memory.h"
+#include "dash_screen_cache.h"
+#include "dash_health.h"
 #include "ecu_data.h"
 #include "esp_timer.h"
 #include "remote_io.h"
@@ -34,8 +36,9 @@ static lv_point_t io_press_start[REMOTE_IO_OUTPUT_COUNT];
 static lv_obj_t *rpm_arc, *boost_arc;
 static lv_obj_t *rpm_value, *boost_value;
 static lv_obj_t *bar_values[4], *bars[4], *bar_units[4];
-static gauge_runtime_t runtime[GAUGE_SLOTS];
-static uint8_t reading_colors[GAUGE_SLOTS];
+/* Only the four positions on the active logical page have volatile state. */
+static gauge_runtime_t runtime[DASH_GAUGES_PER_PAGE];
+static uint8_t reading_colors[DASH_GAUGES_PER_PAGE];
 typedef struct {lv_obj_t *arc,*value,*unit,*title;} arc_widgets_t;
 static arc_widgets_t single, triple[3];
 static engine_runtime_t engine_runtime;
@@ -46,7 +49,10 @@ static bool touch_down, touch_moved, tap_pending;
 static uint32_t press_ms, tap_ms;
 static lv_point_t press_point;
 static lv_obj_t *status_label[DASH_VIEW_COUNT];
-static int status_cache=-1;
+static int status_cache[DASH_VIEW_COUNT];
+static int pending_page=-1; /* protected by BSP LVGL lock, not a callback-side load */
+static bool ui_ready;
+static uint32_t last_sample_ms,last_health_ms;
 static lv_obj_t *io_buttons[REMOTE_IO_OUTPUT_COUNT];
 static lv_obj_t *io_button_labels[REMOTE_IO_OUTPUT_COUNT];
 static lv_obj_t *slot_dropdown, *channel_dropdown;
@@ -63,11 +69,18 @@ static int active_screen;
 static dash_view_t active_view(void){return dash_layout_view(&layout,(unsigned)active_screen);}
 static bool gauge_view(unsigned view){return view!=DASH_VIEW_IO&&view!=DASH_VIEW_CONFIG;}
 static void render_active_gauges(void);
+static bool ensure_screen(dash_view_t view);
+static unsigned cached_mask(void);
+static void sample_active_gauges(const ecu_data_t *d,uint32_t now);
+static void refresh_active_status(bool connected);
+static void refresh_active_io(void);
 static atomic_bool ota_requested,ota_active;
 static lv_obj_t *pairing_overlay,*pairing_label;
 static uint32_t shown_code;
 static bool output_state_cache[REMOTE_IO_OUTPUT_COUNT];
 static int bar_pct_cache[4] = {-1, -1, -1, -1};
+static int arc_pct_cache[DASH_VIEW_COUNT][DASH_GAUGES_PER_PAGE];
+static uint32_t color_cache[DASH_VIEW_COUNT][DASH_GAUGES_PER_PAGE];
 
 static lv_color_t C_BG, C_PANEL, C_TEXT, C_MUTED, C_CYAN, C_ORANGE, C_GREEN;
 
@@ -203,17 +216,15 @@ static void apply_page_fonts(void) {
     uint8_t gauge_level=PAGE_FONT_DEFAULT;
     unsigned page=(unsigned)active_screen;
     if(page<layout.count)gauge_level=page<2?legacy[page]:layout.extra_fonts[page-2];
-    bool changed[DASH_VIEW_COUNT];bool any=false;
-    for(unsigned i=0;i<DASH_VIEW_COUNT;i++) {
-        uint8_t next=gauge_view(i)?gauge_level:legacy[i];
-        changed[i]=next!=applied_fonts[i];applied_fonts[i]=next;any|=changed[i];
-    }
-    if(any){
+    dash_view_t view=active_view();
+    uint8_t next=gauge_view(view)?gauge_level:legacy[view];
+    if(applied_fonts[view]!=next){
+        applied_fonts[view]=next;
         for(unsigned i=0;i<font_label_count;i++)
-            if(changed[font_labels[i].page])apply_label_font(&font_labels[i]);
-        if(changed[DASH_VIEW_CONFIG]){apply_dropdown_font(slot_dropdown);apply_dropdown_font(channel_dropdown);}
+            if(font_labels[i].page==view)apply_label_font(&font_labels[i]);
+        if(view==DASH_VIEW_CONFIG){apply_dropdown_font(slot_dropdown);apply_dropdown_font(channel_dropdown);}
     }
-    for(unsigned i=0;i<DASH_PAGE_COUNT;i++)
+    if(view==DASH_VIEW_CONFIG)for(unsigned i=0;i<DASH_PAGE_COUNT;i++)
         if(font_level_text[i])set_fitted_text(font_level_text[i],font_level_names[legacy[i]]);
 }
 static lv_obj_t *make_label(lv_obj_t *parent, const char *text, int x, int y,
@@ -413,7 +424,7 @@ static void io_button_event(lv_event_t *e)
         }
     } else if (code == LV_EVENT_GESTURE) {
         io_swipe_cancelled[index] = true;
-    } else if (code == LV_EVENT_CLICKED && !io_swipe_cancelled[index]) {
+    } else if (code == LV_EVENT_CLICKED && !io_swipe_cancelled[index] && pending_page<0 && !atomic_load(&ota_active)) {
         remote_io_toggle_output((uint8_t)index);
     }
 }
@@ -503,6 +514,7 @@ static void refresh_slot_options(void){
 }
 static void refresh_config_editor(void)
 {
+    if(!slot_dropdown || !channel_dropdown || !unit_button)return;
     gauge_config_t copy; gauge_config_get(edit_slot,&copy);
     gauge_config_t *c=&copy;
     config_refreshing = true;
@@ -815,50 +827,28 @@ static void build_screen4(void)
     build_font_dialog(s);
 }
 
-static void set_active_screen(int page)
-{
-    if(page<0)page=layout.count+1;
-    if(page>layout.count+1)page=0;
-    if(page==active_screen)return;
-    touch_down=false;tap_pending=false;
-    active_screen=page;
-    ble_config_allow_pairing(active_view()==DASH_VIEW_CONFIG);
-    apply_page_fonts();
-    render_active_gauges();
-    /* Instant screen change; adjacent logical pages may share a template. */
-    if(lv_screen_active()!=screens[active_view()])lv_scr_load(screens[active_view()]);
-}
-static void sync_layout(void) {
-    dash_layout_t next;dash_layout_get(&next);
-    if(layout.count==next.count && !memcmp(layout.gauges,next.gauges,sizeof(layout.gauges)) &&
-       !memcmp(layout.extra_fonts,next.extra_fonts,sizeof(layout.extra_fonts)))return;
-    unsigned page=dash_layout_remap(&layout,&next,(unsigned)active_screen);
-    for(unsigned slot=0;slot<GAUGE_SLOTS;slot++)
-        if(!dash_layout_visible(&next,slot))runtime[slot].initialized=false;
-    layout=next;active_screen=(int)page;
-    touch_down=false;tap_pending=false;
-    ble_config_allow_pairing(active_view()==DASH_VIEW_CONFIG);
-    refresh_slot_options();refresh_config_editor();
-    apply_page_fonts();render_active_gauges();
-    if(lv_screen_active()!=screens[active_view()])lv_scr_load(screens[active_view()]);
-}
 static void gesture_event(lv_event_t *e)
 {
-    if(atomic_load(&ota_active))return;
+    if(atomic_load(&ota_active)||splash_visible||pending_page>=0)return;
     (void)e;
     touch_down=false;tap_pending=false;
     if(ble_config_pairing_code()) return;
     if(active_view()==DASH_VIEW_CONFIG && font_overlay && !lv_obj_is_hidden(font_overlay)) return;
-    lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_get_act());
-    if (dir == LV_DIR_LEFT) set_active_screen((int)dash_layout_next(&layout,(unsigned)active_screen,1));
-    else if (dir == LV_DIR_RIGHT) set_active_screen((int)dash_layout_next(&layout,(unsigned)active_screen,-1));
+    lv_indev_t *indev=lv_indev_get_act();
+    if(!indev)return;
+    lv_dir_t dir=lv_indev_get_gesture_dir(indev);
+    if(dir!=LV_DIR_LEFT && dir!=LV_DIR_RIGHT)return;
+    pending_page=(int)dash_layout_next(&layout,(unsigned)active_screen,dir==LV_DIR_LEFT?1:-1);
+    dash_health_request((unsigned)pending_page);
+    /* Consume the moving touch before a new screen can receive a click. */
+    lv_indev_wait_release(indev);
 }
 
 /* Gauge pages contain only readouts. Root captures a complete touch;
  * dragging, a long press, or a page transition cancels any tap sequence. */
 static void gauge_touch_event(lv_event_t *e) {
     if(atomic_load(&ota_active))return;
-    if(active_screen>=layout.count || splash_visible)return;
+    if(active_screen>=layout.count || splash_visible || pending_page>=0)return;
     lv_event_code_t code=lv_event_get_code(e);
     lv_indev_t *indev=lv_indev_get_act();
     if(!indev)return;
@@ -924,10 +914,13 @@ static void render_active_gauges(void){
         unsigned slot=(unsigned)dash_layout_slot((unsigned)active_screen,i);
         gauge_config_t cfg;slot_prefs_t prefs;
         float value=NAN;
-        if(runtime[slot].initialized){
-            cfg=runtime[slot].config;prefs=runtime[slot].prefs;value=runtime[slot].filtered;
+        if(runtime[i].initialized){
+            cfg=runtime[i].config;prefs=runtime[i].prefs;value=runtime[i].filtered;
         }else dash_slot_snapshot(slot,&cfg,&prefs);
-        lv_color_t color=lv_color_hex(isfinite(value)?dash_palette_rgb(reading_colors[slot]):0x8795A4);
+        uint32_t rgb=isfinite(value)?dash_palette_rgb(reading_colors[i]):0x8795A4;
+        lv_color_t color=lv_color_hex(rgb);
+        bool color_changed=color_cache[view][i]!=rgb;
+        color_cache[view][i]=rgb;
         uint8_t placement=prefs.gauge.placement;
         apply_unit_layout(view,i,placement);
         bool beside=placement==UNIT_BESIDE || (placement==UNIT_ORIGINAL && is_bar);
@@ -943,7 +936,7 @@ static void render_active_gauges(void){
         if(is_bar){
             set_fitted_text(bar_titles[i],prefs.title);
             set_fitted_text(bar_values[i],buf);set_fitted_text(bar_units[i],unit);
-            lv_obj_set_style_bg_color(bars[i],color,LV_PART_INDICATOR);
+            if(color_changed)lv_obj_set_style_bg_color(bars[i],color,LV_PART_INDICATOR);
             if(direction_changed || pct!=bar_pct_cache[i]){
                 bar_pct_cache[i]=pct;
                 /* Set the unconstrained endpoint first when changing direction. */
@@ -960,13 +953,152 @@ static void render_active_gauges(void){
               (arc_widgets_t){i==0?rpm_arc:boost_arc,i==0?rpm_value:boost_value,slot_units[i],slot_titles[i]}:
               view==DASH_VIEW_ONE?single:triple[i];
             set_fitted_text(w.value,buf);set_fitted_text(w.title,prefs.title);set_fitted_text(w.unit,unit);
-            lv_obj_set_style_text_color(w.title,color,0);
-            lv_obj_set_style_arc_color(w.arc,color,LV_PART_INDICATOR);
+            if(color_changed){lv_obj_set_style_text_color(w.title,color,0);
+                lv_obj_set_style_arc_color(w.arc,color,LV_PART_INDICATOR);}
             if(direction_changed)lv_arc_set_mode(w.arc,
                 dash_fill_arc_reverse(view,i,fill)?LV_ARC_MODE_REVERSE:LV_ARC_MODE_NORMAL);
-            lv_arc_set_value(w.arc,pct);
+            if(direction_changed || arc_pct_cache[view][i]!=pct){
+                arc_pct_cache[view][i]=pct;lv_arc_set_value(w.arc,pct);
+            }
         }
     }
+}
+/* Screen ownership: an active root plus at most one inactive reusable root.
+ * All operations here run under the BSP lock, never from an input callback. */
+static unsigned cached_mask(void){
+    unsigned mask=0;
+    for(unsigned i=0;i<DASH_VIEW_COUNT;i++)if(screens[i])mask|=1u<<i;
+    return mask;
+}
+static void forget_template(dash_view_t view){
+    /* Remove font registry entries BEFORE recursive deletion, even if LVGL
+       later reuses the same addresses. No reference survives eviction. */
+    unsigned keep=0;
+    for(unsigned i=0;i<font_label_count;i++)
+        if(font_labels[i].page!=view)font_labels[keep++]=font_labels[i];
+    font_label_count=keep;
+    if(view==DASH_VIEW_CONFIG){
+        lv_dropdown_close(slot_dropdown);lv_dropdown_close(channel_dropdown);
+        slot_dropdown=channel_dropdown=font_overlay=NULL;
+        memset(font_level_text,0,sizeof(font_level_text));
+        memset(section_buttons,0,sizeof(section_buttons));memset(section_panels,0,sizeof(section_panels));
+        memset(color_buttons,0,sizeof(color_buttons));memset(color_text,0,sizeof(color_text));
+        low_toggle=high_toggle=unit_button=NULL;
+        memset(threshold_values,0,sizeof(threshold_values));memset(range_values,0,sizeof(range_values));
+    }else if(view==DASH_VIEW_IO){
+        memset(io_buttons,0,sizeof(io_buttons));memset(io_button_labels,0,sizeof(io_button_labels));
+    }else if(view==DASH_VIEW_TWO){
+        rpm_arc=boost_arc=rpm_value=boost_value=NULL;
+        memset(slot_titles,0,sizeof(slot_titles));memset(slot_units,0,sizeof(slot_units));
+    }else if(view==DASH_VIEW_FOUR){
+        memset(bars,0,sizeof(bars));memset(bar_titles,0,sizeof(bar_titles));
+        memset(bar_values,0,sizeof(bar_values));memset(bar_units,0,sizeof(bar_units));
+    }else if(view==DASH_VIEW_ONE)memset(&single,0,sizeof(single));
+    else if(view==DASH_VIEW_THREE)memset(triple,0,sizeof(triple));
+    status_label[view]=NULL;
+    lv_obj_delete(screens[view]);screens[view]=NULL;
+}
+static bool ensure_screen(dash_view_t view){
+    if(screens[view])return true;
+    int displayed=-1;
+    for(unsigned i=0;i<DASH_VIEW_COUNT;i++)
+        if(screens[i] && screens[i]==lv_screen_active())displayed=(int)i;
+    int victim=dash_screen_cache_victim(cached_mask(),displayed,view);
+    if(victim>=0)forget_template((dash_view_t)victim);
+    if(dash_screen_cache_count(cached_mask())>=DASH_SCREEN_CACHE_LIMIT)return false;
+    lv_obj_t *root=lv_obj_create(NULL);
+    if(!root)return false;
+    screens[view]=root;building_page=(uint8_t)view;
+    applied_fonts[view]=255;status_cache[view]=-1;
+    memset(last_placement[view],255,sizeof(last_placement[view]));
+    memset(last_fill[view],255,sizeof(last_fill[view]));
+    memset(arc_pct_cache[view],255,sizeof(arc_pct_cache[view]));
+    memset(color_cache[view],255,sizeof(color_cache[view]));
+    if(view==DASH_VIEW_FOUR)memset(bar_pct_cache,255,sizeof(bar_pct_cache));
+    style_screen(root);lv_obj_add_event_cb(root,gesture_event,LV_EVENT_GESTURE,NULL);
+    switch(view){
+    case DASH_VIEW_TWO:build_screen1();break;
+    case DASH_VIEW_FOUR:build_screen2();break;
+    case DASH_VIEW_IO:build_screen3();break;
+    case DASH_VIEW_CONFIG:build_screen4();break;
+    case DASH_VIEW_ONE:build_single();break;
+    case DASH_VIEW_THREE:build_triple();break;
+    default:return false;
+    }
+    if(gauge_view(view))enable_gauge_touch(root);
+    return true;
+}
+static void refresh_active_status(bool connected){
+    dash_view_t view=active_view();
+    if(!status_label[view] || status_cache[view]==(int)connected)return;
+    status_cache[view]=(int)connected;
+    set_fitted_text(status_label[view],connected?"CAN LIVE":"NO CAN");
+    lv_obj_set_style_text_color(status_label[view],connected?C_GREEN:C_ORANGE,0);
+}
+static void refresh_active_io(void){
+    if(active_view()!=DASH_VIEW_IO)return;
+    char buf[64];
+    for(unsigned i=0;i<REMOTE_IO_OUTPUT_COUNT;i++){
+        bool on=remote_io_get_output((uint8_t)i);
+        /* Set even on first entry after reconstruction; text comparison is cheap. */
+        snprintf(buf,sizeof(buf),"AUX %u\n%s",i+1,on?"ON":"OFF");
+        if(on==output_state_cache[i] && !strcmp(lv_label_get_text(io_button_labels[i]),buf))continue;
+        output_state_cache[i]=on;
+        set_fitted_text(io_button_labels[i],buf);
+        lv_obj_set_style_border_color(io_buttons[i],on?C_GREEN:lv_color_hex(0x455362),0);
+        lv_obj_set_style_bg_color(io_buttons[i],on?lv_color_hex(0x123B32):lv_color_hex(0x202B36),0);
+    }
+}
+static void sample_active_gauges(const ecu_data_t *d,uint32_t now){
+    if((unsigned)active_screen>=layout.count)return;
+    for(unsigned i=0;i<layout.gauges[active_screen];i++){
+        unsigned slot=(unsigned)dash_layout_slot((unsigned)active_screen,i);
+        gauge_config_t cfg;slot_prefs_t prefs;dash_slot_snapshot(slot,&cfg,&prefs);
+        float raw=gauge_convert(&cfg,gauge_channel_read(cfg.channel,d));
+        dash_filter_and_alarm(&runtime[i],&cfg,&prefs,d,&engine_runtime,raw,now,&reading_colors[i]);
+    }
+}
+static bool activate_page(const dash_layout_t *next,unsigned page,const ecu_data_t *d,uint32_t now){
+    dash_view_t old=active_view(),view=dash_layout_view(next,page);
+    if(!ensure_screen(view)){dash_health_failure();return false;}
+    if(old==DASH_VIEW_CONFIG && view!=old){
+        lv_dropdown_close(slot_dropdown);lv_dropdown_close(channel_dropdown);
+    }
+    bool reset=page!=(unsigned)active_screen || old!=view;
+    layout=*next;active_screen=(int)page;
+    touch_down=false;tap_pending=false;
+    if(reset)memset(runtime,0,sizeof(runtime));
+    ble_config_allow_pairing(active_view()==DASH_VIEW_CONFIG);
+    if(view==DASH_VIEW_CONFIG){refresh_slot_options();refresh_config_editor();}
+    apply_page_fonts();
+    sample_active_gauges(d,now);render_active_gauges();
+    refresh_active_status(d->ecu_connected);refresh_active_io();
+    /* No animation. Rendering is owned by the normal LVGL refresh task. */
+    if(lv_screen_active()!=screens[view])lv_scr_load(screens[view]);
+    lv_obj_invalidate(screens[view]);
+    dash_health_loaded(page);
+    dash_health_sample(cached_mask());
+    last_sample_ms=last_health_ms=now;
+    return true;
+}
+static bool sync_navigation(const ecu_data_t *d,uint32_t now){
+    dash_layout_t next;dash_layout_get(&next);
+    bool changed=layout.count!=next.count || memcmp(layout.gauges,next.gauges,sizeof(layout.gauges)) ||
+        memcmp(layout.extra_fonts,next.extra_fonts,sizeof(layout.extra_fonts));
+    int request=pending_page;pending_page=-1;
+    if(!changed && request<0)return false;
+    unsigned page=request<0?(unsigned)active_screen:(unsigned)request;
+    if(changed){
+        page=dash_layout_remap(&layout,&next,page);
+        if(request<0 || page!=(unsigned)request)dash_health_request(page);
+    }
+    return activate_page(&next,page,d,now);
+}
+static void display_refreshed(lv_event_t *event){
+    (void)event;
+    /* REFRESH_READY means LVGL rendered and submitted flush calls, not proof
+       of panel scanout. Don't count splash or OTA blank as gauge transitions. */
+    if(ui_ready && !splash_visible && !atomic_load(&ota_active))dash_health_refreshed();
 }
 static void refresh_pairing_overlay(void) {
     uint32_t code=ble_config_pairing_code();
@@ -997,10 +1129,12 @@ bool dash_ui_finish_splash(void)
 {
     if (!splash_visible) return true;
     /* This function is called by app_main; synchronize with the BSP LVGL task. */
-    if (bsp_display_lock(1000) != ESP_OK) return false;
+    if (bsp_display_lock(1000) != ESP_OK) {dash_health_lock_timeout();return false;}
     if (splash_visible) {
-        render_active_gauges();
-        lv_scr_load(screens[active_view()]);
+        ecu_data_t d;uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
+        ecu_data_snapshot(&d,now);dash_engine_update(&engine_runtime,d.rpm,now);
+        dash_health_request((unsigned)active_screen);
+        if(!activate_page(&layout,(unsigned)active_screen,&d,now)){bsp_display_unlock();return false;}
         splash_visible = false;
         if (splash_screen != NULL) {
             lv_obj_delete(splash_screen);
@@ -1009,6 +1143,7 @@ bool dash_ui_finish_splash(void)
         /* Refresh the first gauge screen synchronously before app_main can
            mark the pending OTA image valid. Keep the existing display lock. */
         lv_refr_now(lv_display_get_default());
+        dash_health_sample(cached_mask());
     }
     bsp_display_unlock();
     return true;
@@ -1050,21 +1185,13 @@ esp_err_t dash_ui_create(void)
     splash_visible = true;
 
     dash_layout_get(&layout);active_screen=0;
-    memset(last_placement,255,sizeof(last_placement));memset(last_fill,255,sizeof(last_fill));memset(applied_fonts,255,sizeof(applied_fonts));
-    for (int i = 0; i < DASH_VIEW_COUNT; ++i) {
-        screens[i] = lv_obj_create(NULL);
-        style_screen(screens[i]);
-        lv_obj_add_event_cb(screens[i], gesture_event, LV_EVENT_GESTURE, NULL);
+    if(!ensure_screen(active_view())){
+        dash_health_failure();bsp_display_unlock();return ESP_ERR_NO_MEM;
     }
-    building_page=0; build_screen1();
-    building_page=1; build_screen2();
-    building_page=2; build_screen3();
-    building_page=3; build_screen4();
-    building_page=DASH_VIEW_ONE;build_single();
-    building_page=DASH_VIEW_THREE;build_triple();
-    for(unsigned i=0;i<DASH_VIEW_COUNT;i++)if(gauge_view(i))enable_gauge_touch(screens[i]);
     apply_page_fonts();
-    active_screen = 0;
+    lv_display_add_event_cb(lv_display_get_default(),display_refreshed,LV_EVENT_REFR_READY,NULL);
+    ui_ready=true;
+    dash_health_sample(cached_mask());
 
     /* The panel is still OFF. Render the complete splash before sending the
        brightness/display-on commands; the SPI polling commands drain the
@@ -1079,52 +1206,25 @@ esp_err_t dash_ui_create(void)
 
 void dash_ui_update(void)
 {
-    if (!screens[0] || splash_visible) return;
-    ecu_data_t snapshot;
+    if (!ui_ready || splash_visible || atomic_load(&ota_active)) return;
     uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
-    ecu_data_snapshot(&snapshot, now);
-    const ecu_data_t *d = &snapshot;
-
-    if (bsp_display_lock(20) != ESP_OK) return;
-
-    sync_layout();
-    apply_page_fonts();
-    apply_brightness();
-    refresh_pairing_overlay();
-    dash_engine_update(&engine_runtime,d->rpm,now);
-    if (ble_config_take_update()) refresh_config_editor();
-    if(status_cache != (int)d->ecu_connected) {
-        status_cache = d->ecu_connected;
-        for(int i=0;i<DASH_VIEW_COUNT;i++) {
-            if(!status_label[i])continue;
-            set_fitted_text(status_label[i], d->ecu_connected ? "CAN LIVE" : "NO CAN");
-            lv_obj_set_style_text_color(status_label[i], d->ecu_connected ? C_GREEN : C_ORANGE, 0);
+    if (bsp_display_lock(20) != ESP_OK) {dash_health_lock_timeout();return;}
+    /* Fast navigation polling; preserve the 10 Hz gauge processing cadence. */
+    bool sample=now-last_sample_ms>=100u;
+    dash_layout_t pending;dash_layout_get(&pending);
+    bool layout_dirty=memcmp(&layout,&pending,sizeof(layout))!=0;
+    if(sample || pending_page>=0 || layout_dirty){
+        ecu_data_t d;ecu_data_snapshot(&d,now);
+        dash_engine_update(&engine_runtime,d.rpm,now);
+        bool switched=sync_navigation(&d,now);
+        if(!switched && sample){
+            last_sample_ms=now;
+            apply_page_fonts();sample_active_gauges(&d,now);render_active_gauges();
+            refresh_active_status(d.ecu_connected);refresh_active_io();
         }
     }
-
-    /* Maintain alarm/filter timing on every enabled gauge, including pages
-     * not currently displayed; hidden positions are not sampled. */
-    for(unsigned page=0;page<layout.count;page++)for(unsigned i=0;i<layout.gauges[page];i++){
-        unsigned slot=(unsigned)dash_layout_slot(page,i);
-        gauge_config_t cfg;slot_prefs_t prefs;dash_slot_snapshot(slot,&cfg,&prefs);
-        float raw=gauge_convert(&cfg,gauge_channel_read(cfg.channel,d));
-        dash_filter_and_alarm(&runtime[slot],&cfg,&prefs,d,&engine_runtime,raw,now,&reading_colors[slot]);
-    }
-    render_active_gauges();
-
-    char buf[64];
-    for (int i = 0; i < REMOTE_IO_OUTPUT_COUNT; ++i) {
-        bool on = remote_io_get_output((uint8_t)i);
-        if (on != output_state_cache[i]) {
-            output_state_cache[i] = on;
-            snprintf(buf,sizeof(buf),"AUX %d\n%s",i+1,on?"ON":"OFF");
-            set_fitted_text(io_button_labels[i],buf);
-            lv_obj_set_style_border_color(io_buttons[i],
-                on ? C_GREEN : lv_color_hex(0x455362), 0);
-            lv_obj_set_style_bg_color(io_buttons[i],
-                on ? lv_color_hex(0x123B32) : lv_color_hex(0x202B36), 0);
-        }
-    }
-
+    apply_brightness();refresh_pairing_overlay();
+    if(ble_config_take_update() && active_view()==DASH_VIEW_CONFIG)refresh_config_editor();
+    if(now-last_health_ms>=1000u){last_health_ms=now;dash_health_sample(cached_mask());}
     bsp_display_unlock();
 }

@@ -1,4 +1,5 @@
 #include "dash_diag.h"
+#include "dash_health.h"
 #include "esp_attr.h"
 #include "esp_app_desc.h"
 #include "esp_ota_ops.h"
@@ -153,10 +154,11 @@ esp_err_t dash_diag_report(dash_diag_emit_t emit,void *ctx) {
 #define SEND(...) do {snprintf(line,sizeof(line),__VA_ARGS__);e=emit(ctx,line);if(e!=ESP_OK)return e;}while(0)
     SEND("M-Gauge diagnostic report v1\nRunning firmware: %s (diagnostic enabled)\nNVS diagnostic storage: %s\n",esp_app_get_description()->version,nvs_ok?"available":"error; report may be RAM-only");
     SEND("Current checkpoint: %s\nCurrent boot reset reason: %" PRIu32 "\n",stage_name(current.stage),current.reset_reason);
+    e=dash_health_report(emit,ctx);if(e!=ESP_OK)return e;
     if(!last_valid){SEND("No recorded failed startup or panic is available.\n");return ESP_OK;}
     const unsigned char *id=(const unsigned char *)last.elf_sha;
     for(unsigned i=0;i<32;i++)snprintf(sha+2*i,3,"%02x",id[i]);
-    SEND("\nRecovered attempt ELF SHA-256: %s\n",sha);
+    SEND("\nHistorical recovered attempt ELF SHA-256: %s\n",sha);
     SEND("Last checkpoint (entered, not necessarily completed): %s\nError: 0x%08" PRIx32 "\nPending OTA: %" PRIu32 "\nRecovery reset reason: %" PRIu32 "\n",stage_name(last.stage),last.error,last.pending,last.reset_reason);
     SEND("Internal free heap: %" PRIu32 " bytes\nLargest internal DMA block: %" PRIu32 " bytes\nMain task minimum stack free: %" PRIu32 " bytes\n",last.heap_internal,last.largest_dma,last.stack_free);
     if(!(last.flags&DASH_DIAG_PANIC)){SEND("No panic backtrace captured; checkpoint-only recovery.\n");return ESP_OK;}

@@ -102,9 +102,9 @@ void app_main(void)
         dash_ui_finish_splash();
         dash_ui_update();
         uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
-        if(settings_status()!=SETTINGS_RETRY || now-last_save_attempt>=1000U){
+        if(now-last_save_attempt>=100U && (settings_status()!=SETTINGS_RETRY || now-last_save_attempt>=1000U)){
             last_save_attempt=now;settings_save_pending();
         }
-        vTaskDelay(pdMS_TO_TICKS(100));
+        vTaskDelay(pdMS_TO_TICKS(20));
     }
 }

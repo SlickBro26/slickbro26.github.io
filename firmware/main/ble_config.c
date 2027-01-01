@@ -10,6 +10,7 @@
 #include "host/ble_hs.h"
 #include "host/ble_uuid.h"
 #include "host/ble_gatt.h"
+#include "services/gatt/ble_svc_gatt.h"
 #include "host/ble_gap.h"
 #include "host/ble_sm.h"
 #include "host/ble_store.h"
@@ -25,6 +26,7 @@
 #include "ble_session.h"
 #include "ota_credentials.h"
 #include "settings_sync.h"
+#include "dash_health.h"
 
 /* ESP-IDF's native NimBLE bond store; backed by NVS when enabled. */
 void ble_store_config_init(void);
@@ -37,6 +39,11 @@ static atomic_uint accesses, pairing_code;
 static atomic_bool ui_dirty;
 static dash_preview_t connection_preview;
 static uint8_t preview_block;
+static uint8_t health_packet[DASH_HEALTH_PACKET_LEN];
+/* Existing authenticated preference UUID remains discoverable on a bonded
+   Android phone with cached pre-V6.4 attributes. New selectors do not change
+   any existing record, and avoid forcing the owner to forget their bond. */
+enum { PREF_LAYOUT_BRIDGE=6,PREF_FILL_BRIDGE=7,PREF_SNAPSHOT_BRIDGE=8 };
 
 /* Custom 128-bit service and characteristics, identical in web/index.html. */
 static const ble_uuid128_t svc_uuid = BLE_UUID128_INIT(0x91,0x20,0x3a,0x81,0x5b,0x67,0x4e,0x43,0x9e,0x30,0x2a,0x8e,0x11,0x00,0x00,0xa1);
@@ -243,9 +250,17 @@ static int fonts_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
  * subsequent reads/writes use an explicitly versioned record. */
 
 static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
-    (void)conn;(void)attr;(void)arg;
     uint8_t b[PREF_PACKET_MAX];
     if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR){
+        switch(session.kind){
+        case DASH_HEALTH_KIND:
+            return os_mbuf_append(ctxt->om,health_packet,sizeof(health_packet))==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+        case PREF_LAYOUT_BRIDGE:return layout_access(conn,attr,ctxt,arg);
+        case PREF_FILL_BRIDGE:return fill_access(conn,attr,ctxt,arg);
+        case PREF_SNAPSHOT_BRIDGE:
+            preview_block=session.index;return snapshot_access(conn,attr,ctxt,arg);
+        default:break;
+        }
         unsigned n=dash_prefs_pack(session.kind,session.index,b);
         return n && os_mbuf_append(ctxt->om,b,n)==0?0:BLE_ATT_ERR_UNLIKELY;
     }
@@ -254,8 +269,25 @@ static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
         if(n<2 || n>sizeof(b) || ble_hs_mbuf_to_flat(ctxt->om,b,sizeof(b),NULL)!=0)return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
         if(n==2){
             uint8_t kind=b[0],index=b[1];
-            if(!dash_prefs_pack(kind,index,b))return BLE_ATT_ERR_UNLIKELY;
+            switch(kind){
+            case DASH_HEALTH_KIND:
+                if(index!=0)return BLE_ATT_ERR_UNLIKELY;
+                dash_health_pack(health_packet);break;
+            case PREF_LAYOUT_BRIDGE:case PREF_FILL_BRIDGE:
+                if(index!=0)return BLE_ATT_ERR_UNLIKELY;
+                break;
+            case PREF_SNAPSHOT_BRIDGE:
+                if(index>=DASH_PREVIEW_BLOCK_COUNT)return BLE_ATT_ERR_UNLIKELY;
+                break;
+            default:if(!dash_prefs_pack(kind,index,b))return BLE_ATT_ERR_UNLIKELY;
+            }
             session.kind=kind;session.index=index;return 0;
+        }
+        switch(session.kind){
+        case DASH_HEALTH_KIND:case PREF_SNAPSHOT_BRIDGE:return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+        case PREF_LAYOUT_BRIDGE:return layout_access(conn,attr,ctxt,arg);
+        case PREF_FILL_BRIDGE:return fill_access(conn,attr,ctxt,arg);
+        default:break;
         }
         if(b[1]!=session.kind || b[2]!=session.index || !dash_prefs_unpack(b,n))return BLE_ATT_ERR_UNLIKELY;
         settings_changed();ui_dirty=true;return 0;
@@ -432,7 +464,13 @@ static void advertise(void)
 static void on_sync(void)
 {
     int rc=ble_hs_id_infer_auto(0,&addr_type);
-    if(rc==0) advertise(); else ESP_LOGE(TAG,"BLE address failed: %d",rc);
+    if(rc==0){
+        /* Existing subscribed bonded clients are notified before advertising.
+           First-generation cached peers may not have discovered service 1801;
+           the preference bridge handles those peers without bond deletion. */
+        ble_svc_gatt_changed(1,UINT16_MAX);
+        advertise();
+    }else ESP_LOGE(TAG,"BLE address failed: %d",rc);
 }
 static void host_task(void *arg) { (void)arg; nimble_port_run(); nimble_port_freertos_deinit(); }
 void ble_config_start(void)
@@ -452,6 +490,8 @@ void ble_config_start(void)
     ble_store_config_init();
     rc=ble_gatts_count_cfg(services);if(rc==0) rc=ble_gatts_add_svcs(services);
     if(rc){ESP_LOGE(TAG,"GATT init failed: %d",rc);return;}
+    /* Append the standard GATT service AFTER the established custom service. */
+    ble_svc_gatt_init();
     nimble_port_freertos_init(host_task);
 }
 

@@ -88,7 +88,7 @@ Configure the dash from an Android phone using a Web Bluetooth-compatible browse
 
 Open **[slickbro26.github.io](https://slickbro26.github.io/)**, connect to the MicroSquirt Dash, and edit gauge layout, colors, alarms, display settings, channel names, custom mappings or injector duty calculation. Save the changes to the device.
 
-Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The owner-approved V6.4-rc.1 frontend is live at the canonical URL for hardware testing (2026-12-31). Optional characteristic discovery retains V6.3 configuration, authentication and OTA password controls; the new layout, fill direction and snapshot features require V6.4 firmware. Older firmware without a CAN snapshot shows `--` in the preview. Website publication does not release V6.4 firmware. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
+Only the current Bluetooth configuration interface is published. Older interfaces are deprecated and retained in their original Git branches, tags and commit history for archival purposes; do not publish version-specific copies. The owner-approved V6.4-rc.3 frontend replaces RC1 at the canonical URL for hardware testing; explicit build identity, cached GATT compatibility, and live Bluetooth diagnostics are included. Optional characteristic discovery retains V6.3 configuration, authentication and OTA password controls; the new layout, fill direction and snapshot features require V6.4 firmware. Older firmware without a CAN snapshot shows `--` in the preview. Website publication does not release V6.4 firmware. New phones pair on the Configuration page once; trusted phones can reconnect without a passkey.
 
 ### Firmware updates
 
@@ -171,6 +171,7 @@ The [full changelog](firmware/CHANGELOG.md) also records the original sequential
 - [x] Reproduce the startup failure with V6.4-diagnostic.1; matching ELF decoded to LVGL mask rendering. Prepare cache failure regression, PSRAM pool extension and first-render gate; retain lightweight diagnostics. [Details](docs/REMOTE_DIAGNOSTICS.md).
 - [x] Compile RC2 and verify target integration and diagnostic ABI; hardware freeze remains open.
 - [x] Implement RC3 on-demand templates, deferred swipes, actual build identity, authenticated Bluetooth memory diagnostics and regression tests.
+- [x] [RC3 target build 53070787683](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/53070787683) compiled, packaged, verified checksums and recovery ABI.
 - [ ] Validate RC3 on hardware and use diagnostics during any freeze.
 - [ ] Complete [V6.4 hardware acceptance](docs/TESTING.md#v64-development-acceptance), including upgrade retention, Bluetooth, rendering, memory/NVS and OTA.
 - [x] Owner approved publishing the exact RC1 Bluetooth webpage at the canonical URL for testing.

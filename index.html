@@ -7,7 +7,7 @@
 </style></head>
 <body>
 <header><div><h1>MicroSquirt Dash</h1><div id="status" role="status">Disconnected</div></div><button id="connect" class="primary">Connect</button></header>
-<nav id="tabs"><button data-tab="gauges" class="active">Gauges</button><button data-tab="display">Display</button><button data-tab="channels">Channels</button><button data-tab="diagnostics">Diagnostics</button></nav>
+<nav id="tabs"><button data-tab="gauges" class="active">Gauges</button><button data-tab="display">Display</button><button data-tab="channels">Channels</button><button data-tab="system">System</button></nav>
 <main id="editor">
 <section id="gauges">
 <div class="card"><label style="margin:0">Gauge position<select id="slot"></select></label></div>
@@ -24,34 +24,40 @@
 <div class="card"><h2>Channel & readout</h2>
 <label>ECU channel<select id="channel"></select></label><label>Custom gauge name<input id="gaugeName" maxlength="15" placeholder="Use channel name"></label>
 <div class="grid"><label id="unitRow">Units<select id="unit"></select></label><label>Unit position<select id="placement"><option value="0">Original layout</option><option value="1">Hidden</option><option value="2">Below value</option><option value="3">Beside value</option></select></label><label>Decimal precision<select id="precision"><option value="255">Automatic</option><option value="0">0 decimals</option><option value="1">1 decimal</option><option value="2">2 decimals</option><option value="3">3 decimals</option></select></label></div>
+<small id="profileHint" hidden>Units, ranges, precision, smoothing, colors and alarms are shared by this channel. Name, unit placement and fill direction stay with the gauge position.</small>
 <label id="fillDirectionRow" hidden>Fill direction<select id="fillDirection"><option value="0">Left to right</option><option value="1">Right to left</option></select></label>
 <div class="section"><h2>Display range</h2><div class="grid"><label>Minimum<input id="num0" type="number" step="any"></label><label>Maximum<input id="num1" type="number" step="any"></label></div></div>
 <div class="section"><div class="caption"><h2>Smoothing</h2><span id="smoothText">0%</span></div><input id="smoothing" type="range" min="0" max="95" step="5" value="0"><small>Higher = slower, steadier gauge readings. Alarms always use raw readings.</small></div></div>
 </div>
-<div id="colors" hidden><div class="card"><h2>Gauge colors</h2><small>Choose a shared preset for each state. Edit RGB presets under Display → Palette.</small><div id="colorFields"></div></div></div>
+<div id="colors" hidden><div class="card"><h2>Gauge colors</h2><small>Colors apply to all gauges using this channel on compatible firmware. Edit RGB presets under Display → Palette.</small><div id="colorFields"></div></div></div>
 <div id="alarms" hidden><div class="card"><h2>Alarm limits</h2><div class="switches" id="alarmTabs"><button data-side="0" class="active">Low</button><button data-side="1">High</button></div>
 <div id="alarmFields"></div><small>Conditional alarms affect this display only, never ECU protection or outputs.</small></div></div>
 </section>
-<section id="display" hidden><div class="subnav" id="displayTabs" style="grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"><button data-sub="brightness" class="active">Brightness</button><button id="pagesTab" data-sub="pages" hidden>Pages</button><button data-sub="fonts">Fonts</button><button data-sub="palette">Palette</button><button id="securityTab" data-sub="security" hidden>Security</button></div>
+<section id="display" hidden><div class="subnav" id="displayTabs" style="grid-template-columns:repeat(auto-fit,minmax(68px,1fr))"><button data-sub="brightness" class="active">Brightness</button><button data-sub="fonts">Fonts</button><button data-sub="palette">Palette</button></div>
 <div id="brightness" class="card"><h2>Day / night</h2><label>Day brightness <span id="dayText"></span><input id="day" type="range" min="1" max="100" value="100"></label><label>Night brightness <span id="nightText"></span><input id="night" type="range" min="1" max="100" value="25"></label><label>Active profile<select id="activeProfile"><option value="0">Day</option><option value="1">Night</option></select></label><small>Double-tap anywhere on any gauge page to switch profiles. Refresh here to read the current profile from the dash.</small></div>
-<div id="pages" class="card" hidden><h2>Gauge pages</h2>
-<label>Number of gauge pages<select id="pageCount"></select></label>
-<div id="pageRows"></div><small>Remote I/O and Configuration always follow the gauge pages. Hidden gauges and pages keep their settings.</small></div><div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label id="fontRow0">Gauge page 1<select id="font0"></select></label><label id="fontRow1">Gauge page 2<select id="font1"></select></label><label id="extraFontRow0" hidden>Gauge page 3<select id="extraFont0"></select></label><label id="extraFontRow1" hidden>Gauge page 4<select id="extraFont1"></select></label><label id="extraFontRow2" hidden>Gauge page 5<select id="extraFont2"></select></label><label id="extraFontRow3" hidden>Gauge page 6<select id="extraFont3"></select></label><label>Remote I/O<select id="font2"></select></label><label>Configuration<select id="font3"></select></label></div><small>Large fonts fit within the existing layout.</small></div>
-<div id="palette" class="card" hidden><div class="caption"><h2>RGB presets</h2><span id="paletteCount">8 / 16</span></div><div id="swatches" class="swatches"></div><div class="section"><label>Preset name<input id="paletteName" maxlength="15"></label><div class="grid"><label>RGB color<input id="paletteColor" type="color"></label><label>Hex value<input id="paletteHex" maxlength="7" placeholder="#25C9E8"></label></div><small>Editing a shared preset updates every gauge using that color. The first eight start with the original colors.</small><button id="paletteAdd" style="margin-top:12px">+ Add preset</button></div></div><div id="security" class="card" hidden><h2>Wi-Fi OTA password</h2>
-<label>Device password<input id="otaPassword" type="password" minlength="12" maxlength="63" autocomplete="off" spellcheck="false"></label>
-<label class="check"><input id="showPassword" type="checkbox">Show password</label>
-<small>12–63 printable ASCII characters, no spaces. Save before entering OTA mode. The password is unique to your dash and is only read over authenticated Bluetooth.</small></div></section>
+<div id="fonts" class="card" hidden><h2>Page font sizes</h2><div class="grid"><label id="fontRow0">Gauge page 1<select id="font0"></select></label><label id="fontRow1">Gauge page 2<select id="font1"></select></label><label id="extraFontRow0" hidden>Gauge page 3<select id="extraFont0"></select></label><label id="extraFontRow1" hidden>Gauge page 4<select id="extraFont1"></select></label><label id="extraFontRow2" hidden>Gauge page 5<select id="extraFont2"></select></label><label id="extraFontRow3" hidden>Gauge page 6<select id="extraFont3"></select></label><label>Remote I/O<select id="font2"></select></label><label>Configuration<select id="font3"></select></label></div><small id="fontScaleNote">Long readings and small controls automatically fit their available space.</small></div>
+<div id="palette" class="card" hidden><div class="caption"><h2>RGB presets</h2><span id="paletteCount">8 / 16</span></div><div id="swatches" class="swatches"></div><div class="section"><label>Preset name<input id="paletteName" maxlength="15"></label><div class="grid"><label>RGB color<input id="paletteColor" type="color"></label><label>Hex value<input id="paletteHex" maxlength="7" placeholder="#25C9E8"></label></div><small>Editing a shared preset updates every gauge using that color. The first eight start with the original colors.</small><button id="paletteAdd" style="margin-top:12px">+ Add preset</button></div></div></section>
 <section id="channels" hidden><div class="subnav" id="channelTabs"><button data-sub="aliases" class="active">Names</button><button data-sub="canSensors">CAN sensors</button><button data-sub="engine">Engine</button></div>
 <div id="aliases" class="card"><h2>Channel names</h2><label>Original ECU channel<select id="aliasChannel"></select></label><label>Global name<input id="aliasName" maxlength="15" placeholder="Original ECU name"></label><small>Applies to every gauge using this channel unless the gauge has its own custom name. Clear to restore the ECU name.</small></div>
 <div id="canSensors" class="card" hidden><h2>Custom CAN mapping</h2><label>Sensor<select id="customSlot"></select></label><label class="check"><input id="customEnable" type="checkbox">Enable sensor mapping</label><div id="mappingOptions"><div class="grid"><label>CAN ID (decimal)<input id="customId" type="number" min="0" max="2047" step="1"></label><label>Byte offset<input id="customOffset" type="number" min="0" max="7" step="1"></label><label>Field width<select id="customWidth"><option value="1">1 byte</option><option value="2">2 bytes</option><option value="4">4 bytes</option></select></label><label>Byte order<select id="customEndian"><option value="0">Big endian</option><option value="1">Little endian</option></select></label></div><label class="check"><input id="customSigned" type="checkbox">Signed integer</label><div class="grid"><label>Multiplier<input id="customScale" type="number" step="any"></label><label>Additive offset<input id="customAdd" type="number" step="any"></label></div><small>Raw × multiplier + offset. Standard 11-bit CAN; native units PSI, °F or V for named inputs.</small></div></div>
 <div id="engine" class="card" hidden><h2>Injector duty calculation</h2><label>Injection pulses per 720° crank cycle, per bank<input id="injEvents" type="number" min="0" max="24" step="1" value="0"></label><small>Use the actual events per injector bank. 0 leaves duty unavailable. Does not change ECU tuning.</small></div></section>
-<section id="diagnostics" hidden>
+<section id="system" hidden><div class="subnav" id="systemTabs"><button id="pagesTab" data-sub="pages" class="active">Pages</button><button id="securityTab" data-sub="security">Security</button><button data-sub="diagnostics">Diagnostics</button><button data-sub="backup">Backup</button></div>
+<div id="pages" class="card" hidden><h2>Gauge pages</h2>
+<label>Number of gauge pages<select id="pageCount"></select></label>
+<div id="pageRows"></div><small>Remote I/O and Configuration always follow the gauge pages. Hidden gauges and pages keep their settings.</small><div class="section"><h2>Startup page</h2>
+<label>Open on startup<select id="startupMode"><option value="0">Specific gauge page</option><option value="1">Last viewed gauge page</option></select></label>
+<label id="startupFixedRow">Gauge page<select id="startupFixed"></select></label>
+<small id="startupNote">Last viewed page is saved after 10 seconds on that gauge page. If a saved page no longer exists, startup uses page 1.</small></div><small id="pagesSupport"></small></div><div id="security" class="card" hidden><h2>Wi-Fi OTA password</h2>
+<label>Device password<input id="otaPassword" type="password" minlength="12" maxlength="63" autocomplete="off" spellcheck="false"></label>
+<label class="check"><input id="showPassword" type="checkbox">Show password</label>
+<small>12–63 printable ASCII characters, no spaces. Save before entering OTA mode. The password is unique to your dash and is only read over authenticated Bluetooth.</small><small id="securitySupport"></small></div><div id="diagnostics" hidden>
 <div class="card"><h2>Firmware &amp; connection</h2><div class="diagBuild" id="diagBuild">Not connected</div><div id="diagElf" class="muted"></div><p><small id="diagFresh">Connect to a compatible firmware to read device memory.</small></p><label class="check"><input id="diagAuto" type="checkbox" checked>Refresh every 2 seconds while this tab is open</label><button id="diagDownload" disabled>Download diagnostic snapshot</button></div>
 <div id="diagData" hidden>
 <div class="card"><h2>System heap</h2>
 <div id="diagHeapRows"></div><small>Capacity is memory managed by each heap, not the chip's physical RAM. DMA is a subset of internal RAM; LVGL includes reserved internal and PSRAM memory. Do not add these totals together.</small></div>
 <div class="card"><h2>LVGL rendering pool</h2><div id="diagLvglRow"></div><dl class="diagDetails"><dt>Fragmentation</dt><dd id="diagFrag">—</dd><dt>Peak used</dt><dd id="diagPeak">—</dd><dt>Sample age</dt><dd id="diagAge">—</dd><dt>Cached screen templates</dt><dd id="diagCache">—</dd></dl></div>
-<div class="card"><h2>Display health</h2><dl class="diagDetails"><dt>Page requests</dt><dd id="diagRequests">—</dd><dt>Screen loads</dt><dd id="diagLoads">—</dd><dt>Refreshes completed</dt><dd id="diagRefreshes">—</dd><dt>Last requested page</dt><dd id="diagTarget">—</dd><dt>Last loaded page</dt><dd id="diagLoaded">—</dd><dt>Last refreshed page</dt><dd id="diagRendered">—</dd><dt>Display lock timeouts</dt><dd id="diagLocks">—</dd><dt>Failed transitions</dt><dd id="diagFailures">—</dd><dt>Uptime</dt><dd id="diagUptime">—</dd><dt>Boot reset reason (ESP-IDF)</dt><dd id="diagReset">—</dd></dl><p><small>Refresh completion means LVGL rendered and submitted the display transfer; it does not prove that the panel scanned it out. Counts reset at reboot. If LVGL stalls, the last pool sample stays readable and its age increases.</small></p></div></div></section>
+<div class="card"><h2>Display health</h2><dl class="diagDetails"><dt>Page requests</dt><dd id="diagRequests">—</dd><dt>Screen loads</dt><dd id="diagLoads">—</dd><dt>Refreshes completed</dt><dd id="diagRefreshes">—</dd><dt>Last requested page</dt><dd id="diagTarget">—</dd><dt>Last loaded page</dt><dd id="diagLoaded">—</dd><dt>Last refreshed page</dt><dd id="diagRendered">—</dd><dt>Display lock timeouts</dt><dd id="diagLocks">—</dd><dt>Failed transitions</dt><dd id="diagFailures">—</dd><dt>Uptime</dt><dd id="diagUptime">—</dd><dt>Boot reset reason (ESP-IDF)</dt><dd id="diagReset">—</dd></dl><p><small>Refresh completion means LVGL rendered and submitted the display transfer; it does not prove that the panel scanned it out. Counts reset at reboot. If LVGL stalls, the last pool sample stays readable and its age increases.</small></p></div><div class="card" id="diagExtended" hidden><h2>Storage &amp; low-water marks</h2><dl class="diagDetails"><dt>Minimum free internal RAM</dt><dd id="diagMinInternal">—</dd><dt>Minimum free PSRAM</dt><dd id="diagMinPsram">—</dd><dt>Minimum free DMA RAM</dt><dd id="diagMinDma">—</dd><dt>NVS entries used / free / total</dt><dd id="diagNvs">—</dd><dt>Running app / OTA slot</dt><dd id="diagImage">—</dd><dt>Failed settings save attempts</dt><dd id="diagSaveFailures">—</dd></dl><small>Minimum free values are ESP-IDF heap low-water marks since boot. NVS entries are not bytes; available entries do not guarantee space for a particular write.</small></div></div></div>
+<div id="backup" class="card" hidden><h2>Configuration backup</h2><p><small>Download all saved gauge profiles (even unused channels), positions, page layouts, colors, names, CAN mappings, brightness, fonts and startup settings. Passwords and Bluetooth bonds are not included.</small></p><button id="backupDownload">Download backup</button><div class="section"><h2>Restore configuration</h2><label>Backup JSON file<input type="file" id="backupFile" accept=".json,application/json"></label><small>Restoring overwrites settings on this dashboard. Keep power and Bluetooth connected until flash saves are confirmed.</small><label class="check"><input type="checkbox" id="restoreConfirm">I want to replace the current configuration</label><button id="backupRestore">Restore backup</button><small id="backupStatus" role="status"></small></div></div></section>
 </main>
 <footer class="sticky"><div class="actions"><small id="message" role="status">Open the dash configuration page, then connect and enter the displayed pairing code.</small><button id="reload" disabled>Reload</button><button id="save" class="primary" disabled>Save gauge</button></div></footer>
 <script>
@@ -69,12 +75,12 @@ let layoutRecord=null;
 let snapshotValues=null;
 function slotId(page,position){return page===0?(position<2?position:position+4):page===1?position+2:page*4+position}
 function visibleSlots(record){
- if(!record)return slots.map((label,id)=>({id,label,bars:id>=2,layout:id>=2?4:2,position:id>=2?id-2:id}));
+ if(!record)return slots.map((label,id)=>({id,label,page:id>=2?1:0,bars:id>=2,layout:id>=2?4:2,position:id>=2?id-2:id}));
  const list=[];for(let p=0;p<record[1];p++)for(let g=0;g<record[p+2];g++)
-  list.push({id:slotId(p,g),label:'Page '+(p+1)+' · '+positions[record[p+2]-1][g],bars:record[p+2]===4,layout:record[p+2],position:g});
+  list.push({id:slotId(p,g),page:p,label:'Page '+(p+1)+' · '+positions[record[p+2]-1][g],bars:record[p+2]===4,layout:record[p+2],position:g});
  return list;
 }
-function previewSlot(){return visibleSlots(layoutRecord).find(v=>v.id===selectedSlot)||{layout:2,position:0,bars:false}}
+function previewSlot(){return visibleSlots(layoutRecord).find(v=>v.id===selectedSlot)||{layout:2,position:0,page:0,bars:false}}
 function validLayout(b){
  return b.length===12&&b[0]===1&&b[1]>=1&&b[1]<=6&&b.slice(2,8).every(n=>n>=1&&n<=4)&&b.slice(8).every(n=>n<=3);
 }
@@ -100,15 +106,27 @@ async function applyLayoutRecord(b,loadSelection=true){
   else renderGauge(defaultGauge(selectedSlot));
  }else if(loadedGauge)preview();
 }
+function renderStartup(b){
+ startupRecord=b;el('startupMode').disabled=!b;el('startupFixed').disabled=!b;
+ if(b){set('startupMode',b[3]);set('startupFixed',b[4]);}
+ el('startupFixedRow').hidden=!!b&&val('startupMode')===1;
+ el('startupNote').textContent=b?'Last viewed page is saved after 10 seconds on that gauge page. If a saved page no longer exists, startup uses page 1.':'Startup-page selection requires firmware with shared channel profiles.';
+}
 async function loadPages(loadSelection=true){
  if(!chars.pageLayout)throw Error('V6.4 firmware required');
- const b=await readLayout();await applyLayoutRecord(b,loadSelection);renderPages(b);renderFontRows(b);
+ const b=await readLayout();await applyLayoutRecord(b,loadSelection);renderPages(b);renderFontRows(b);const startup=sharedProfiles?await readPref(10,0):null;if(startup)validateStartup(startup);renderStartup(startup);
 }
 async function savePages(){
  if(!chars.pageLayout)throw Error('V6.4 firmware required');
  const b=await readLayout();b[1]=integer('pageCount',1,6);
  for(let i=0;i<6;i++)b[2+i]=integer('pageLayout'+i,1,4);
+ let startup=null;
+ if(sharedProfiles){
+  startup=(await readPref(10,0)).slice();startup[3]=integer('startupMode',0,1);startup[4]=integer('startupFixed',0,5);
+  if(!startup[3]&&startup[4]>=b[1])throw Error('Choose an enabled startup gauge page');
+ }
  await chars.pageLayout.writeValueWithResponse(b);
+ if(startup)await writePref(startup);
  await loadPages();
 }
 
@@ -117,12 +135,13 @@ const colorStates=['Normal','Warning low','Danger low','Warning high','Danger hi
 const initialPalette=[['Cyan','#25c9e8'],['Orange','#ff9b42'],['Green','#43d18b'],['Red','#f05252'],['White','#f2f6fa'],['Blue','#4285f4'],['Yellow','#f5d45d'],['Gray','#8795a4']];
 const ops=['>','<','≥','≤','=','≠'];
 const colorDefaults=[0,0,5,6,3];
-let device, chars={}, connected=false,busy=false, tab='gauges',sub={gauges:'layout',display:'brightness',channels:'aliases'},side=0;
-let healthAvailable=false,lastHealth=null,diagTimer=null;
+let device, chars={}, connected=false,busy=false, tab='gauges',sub={gauges:'layout',display:'brightness',channels:'aliases',system:'pages'},side=0;
+let healthAvailable=false,lastHealth=null,diagTimer=null,sharedProfiles=false;
+let startupRecord=null;
 let selectedSlot=0, selectedAlias=0, selectedCustom=0, selectedPalette=0, editChannel=0, editUnit=0;
 let drafts=new Map(), aliasCache=new Map(), customCache=new Map(), palette=initialPalette.map(([name,hex])=>({name,hex})), paletteDraft=new Map();
 let gauge=null, loadedGauge=false, loadedAlias=false,loadedCustom=false, paletteSavedCount=8;
-const sizes=[22,25,19,22,6];
+const sizes={0:22,1:25,2:19,3:22,4:6,9:80,10:6,11:44,13:4};
 const option=(s,i)=>new Option(s,i);
 function options(id,arr){const x=el(id);x.replaceChildren(...arr.map(option))}
 function num(id,min=-1e6,max=1e6){const s=el(id).value;if(s.trim()===''||!Number.isFinite(Number(s))||Number(s)<min||Number(s)>max)throw Error('Invalid '+id);return Number(s)}
@@ -150,6 +169,44 @@ const arcGeometry={
     {start:100,sweep:70,width:10,leftReverse:true,title:[138,267,14],value:[138,299,28],unit:[138,331,14]},
     {start:10,sweep:70,width:10,leftReverse:true,title:[328,267,14],value:[328,299,28],unit:[328,331,14]}]
 };
+// RC4 raises the four existing font IDs, without changing their wire/NVS values.
+const raisedSizes={14:[16,18,20,22],16:[18,20,22,24],20:[22,26,30,34],28:[32,36,40,48],36:[40,48,56,64]};
+const fontHeights={12:15,14:16,16:18,18:21,20:22,22:24,24:27,26:29,28:30,30:33,32:35,34:38,36:40,40:44,48:52,56:58,64:66};
+const raisedArcText={
+ 1:[{title:[233,149,20,294,38],value:[233,215,36,366,82],unit:[233,279,20,240,38]}],
+ 2:[{title:[233,199,16,270,30],value:[233,124,28,262,56],unit:[233,167,14,170,26]},
+    {title:[233,259,16,270,30],value:[233,334,28,262,56],unit:[233,291,14,170,26]}],
+ 3:[{title:[233,185,16,270,30],value:[233,112,28,250,56],unit:[233,155,14,170,26]},
+    {title:[138,262,14,152,28],value:[138,306,28,152,56],unit:[138,349,14,108,26]},
+    {title:[328,262,14,152,28],value:[328,306,28,152,56],unit:[328,349,14,108,26]}]
+};
+function usesRaisedFontScale(version){
+ const m=/^(\d+)\.(\d+)(?:-rc\.(\d+))?$/.exec(version||'');
+ if(!m)return false;
+ const [major,minor,rc]=m.slice(1).map(Number);
+ return major>6||(major===6&&(minor>4||(minor===4&&(!m[3]||rc>=4))));
+}
+function previewFontLevel(slot){
+ const n=val(slot.page<2?'font'+slot.page:'extraFont'+(slot.page-2));
+ return Number.isInteger(n)&&n>=0&&n<=3?n:1;
+}
+function updateFontScaleNote(){
+ el('fontScaleNote').textContent=usesRaisedFontScale(lastHealth?.version)?
+  'RC4 font scale: Small = previous Large; Default = previous Extra large. Longer text and compact controls automatically fit.':
+  'Long readings and small controls automatically fit their available space.';
+}
+function fittedTextAt(id,coords,level,anchor='middle'){
+ const [x,y,base,w,h]=coords,target=raisedSizes[base][level];
+ const e=el(id);
+ for(const px of Object.keys(fontHeights).map(Number).reverse()){
+  if(px>target||fontHeights[px]>h)continue;
+  textAt(id,[x,y,px],anchor);
+  // Browser fonts differ from Montserrat. Measure visible SVG text where supported;
+  // the firmware independently fits the actual glyphs.
+  if(typeof e.getComputedTextLength!=='function'||e.getComputedTextLength()<=w||px===12)return;
+ }
+ textAt(id,[x,y,12],anchor);
+}
 function svgAttrs(id,attrs){const e=el(id);for(const [key,value] of Object.entries(attrs))e.setAttribute(key,String(value))}
 function arcPath(start,sweep,r){
  if(!sweep)return '';
@@ -168,23 +225,35 @@ function preview(){
  const uText=mode===0?u:symbol(u),separate=mode===2||(mode===0&&!bar);
  const suffix=available&&uText?(mode===0&&bar?' '+uText:mode===3?(['%','°','°F','°C'].includes(uText)?'':' ')+uText:''):'';
  const color=available?(palette[val('color0')]?.hex||'#25c9e8'):'#8795a4';
- const right=val('fillDirection')===1;
+ const right=val('fillDirection')===1,raised=usesRaisedFontScale(lastHealth?.version),fontLevel=previewFontLevel(slot);
  el('previewTitle').textContent=el('gaugeName').value||gauge?.alias||names[ch];
  el('previewValue').textContent=(available?reading.toFixed(p):'--')+suffix;
  el('previewUnit').textContent=separate?uText:'';
  el('previewStatus').textContent=snapshotValues?(available?'CAN snapshot at connection · not live':'No fresh CAN value at connection'):connected?'CAN snapshot unavailable on this firmware':'Connect to capture CAN readings';
  el('previewSvg').classList.toggle('bar',bar);
- svgAttrs('previewSvg',{viewBox:bar?'54 0 358 72':'0 0 466 466'});
+ svgAttrs('previewSvg',{viewBox:bar?(raised?'54 0 358 84':'54 0 358 72'):'0 0 466 466'});
  for(const id of ['previewFace','previewTrack','previewFill'])el(id).style.display=bar?'none':'';
  for(const id of ['previewBarTrack','previewBarFill'])el(id).style.display=bar?'':'none';
  if(bar){
-  textAt('previewTitle',[68,15,14],'start');textAt('previewValue',[395,separate?8:15,separate?20:24],'end');textAt('previewUnit',[395,29,14],'end');
+  if(raised){
+   fittedTextAt('previewTitle',[155,31,14,154,32],fontLevel);
+   fittedTextAt('previewValue',[382,separate?19:31,20,148,separate?38:62],fontLevel,'end');
+   fittedTextAt('previewUnit',[382,50,14,148,24],fontLevel,'end');
+  }else{
+   textAt('previewTitle',[68,15,14],'start');textAt('previewValue',[395,separate?8:15,separate?20:24],'end');textAt('previewUnit',[395,29,14],'end');
+  }
   svgAttrs('previewTitle',{fill:'#93a4b5'});
-  svgAttrs('previewBarTrack',{x:78,y:42,width:310,height:13});
-  const width=310*pct/100;svgAttrs('previewBarFill',{x:right?388-width:78,y:42,width,height:13,fill:color});
+  svgAttrs('previewBarTrack',{x:78,y:raised?63:42,width:310,height:13});
+  const width=310*pct/100;svgAttrs('previewBarFill',{x:right?388-width:78,y:raised?63:42,width,height:13,fill:color});
  }else{
   const a=arcGeometry[slot.layout][slot.position],r=(420-a.width)/2,reverse=a.leftReverse!==right;
-  textAt('previewTitle',a.title);textAt('previewValue',a.value);textAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,339,14]:a.unit);
+  if(raised){
+   const t=raisedArcText[slot.layout][slot.position];
+   fittedTextAt('previewTitle',t.title,fontLevel);fittedTextAt('previewValue',t.value,fontLevel);
+   fittedTextAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,377,14,170,26]:t.unit,fontLevel);
+  }else{
+   textAt('previewTitle',a.title);textAt('previewValue',a.value);textAt('previewUnit',slot.layout===2&&slot.position===1&&mode===2?[233,339,14]:a.unit);
+  }
   svgAttrs('previewTitle',{fill:color});
   svgAttrs('previewTrack',{d:arcPath(a.start,a.sweep,r),'stroke-width':a.width});
   svgAttrs('previewFill',{d:arcPath(reverse?a.start+a.sweep:a.start,(reverse?-1:1)*a.sweep*pct/100,r),'stroke-width':a.width,stroke:color});
@@ -215,11 +284,40 @@ async function readPref(kind,index){await chars.prefs.writeValueWithResponse(Uin
 async function writePref(b){await chars.prefs.writeValueWithResponse(b.slice(1,3));await chars.prefs.writeValueWithResponse(b)}
 async function readAlias(ch){const b=await readPref(2,ch);const name=readName(b,3);aliasCache.set(ch,name);return name}
 async function loadGauge(){await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));const b=bytes(await chars.data.readValue());if(b.length!==34||b[0]!==2||b[1]!==selectedSlot)throw Error('Unexpected gauge record');const extra=await readPref(0,selectedSlot),a0=await readPref(1,selectedSlot*2),a1=await readPref(1,selectedSlot*2+1),alias=await readAlias(b[2]);let fill=0;if(chars.fill){const f=bytes(await chars.fill.readValue());if(f.length!==3||f[0]!==1||f[1]!==selectedSlot||f[2]>1)throw Error('Unexpected fill direction record');fill=f[2]}renderGauge({base:b,extra,alarm:[a0,a1],alias,fill});loadedGauge=true}
+function profileToGauge(p,slot,position){
+ const base=p.slice(0,34);base[0]=2;base[1]=slot;
+ const extra=pf(0,slot);extra[3]=p[34];extra[4]=p[35];extra.set(position.extra.slice(5),5);
+ const alarm=[0,1].map(i=>{const a=pf(1,slot*2+i);a.set(p.slice(36+22*i,58+22*i),3);return a});
+ return {base,extra,alarm,alias:position.alias||'',fill:position.fill||0};
+}
+function gaugeToProfile(g){
+ const p=pf(9,g.base[2]);p.set(g.base.slice(3),3);p[34]=g.extra[3];p[35]=g.extra[4];p.set(g.alarm[0].slice(3),36);p.set(g.alarm[1].slice(3),58);return p;
+}
+function bundleRecord(g,profileAware){
+ const start=profileAware?3:0,b=new Uint8Array(106+start);
+ if(profileAware)b.set([1,12,g.base[1]]);
+ b.set(g.base,start);b.set(g.extra,start+34);b.set(g.alarm[0],start+56);b.set(g.alarm[1],start+81);return b;
+}
+async function writeGaugeBundle(g){
+ if(sharedProfiles)await writePref(bundleRecord(g,true));
+ else await chars.bundle.writeValueWithResponse(bundleRecord(g,false));
+}
+function updateSharedDrafts(g){
+ const ch=g.base[2],p=gaugeToProfile(g),sharedValues=new Map(captureGauge().values);
+ const localIds=new Set(['gaugeName','placement','fillDirection']);
+ for(const [slot,d] of drafts){
+  if(slot===g.base[1]||Number(d.values.find(([id])=>id==='channel')[1])!==ch)continue;
+  const replacement=profileToGauge(p,slot,d.g);
+  replacement.alias=aliasCache.get(ch)||'';
+  // Update saved shared fields, never replace position-only drafts.
+  drafts.set(slot,{g:replacement,values:d.values.map(([id,v])=>[id,localIds.has(id)?v:sharedValues.get(id)])});
+ }
+}
 async function saveGauge(){if(!loadedGauge)throw Error('Reload gauge first');const g=packGauge();
- if(chars.bundle){const b=new Uint8Array(106);b.set(g.base);b.set(g.extra,34);b.set(g.alarm[0],56);b.set(g.alarm[1],81);await chars.bundle.writeValueWithResponse(b)}
+ if(chars.bundle){await writeGaugeBundle(g)}
  else{try{await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));await chars.data.writeValueWithResponse(g.base);await writePref(g.extra);await writePref(g.alarm[0]);await writePref(g.alarm[1])}catch(e){throw Error('Legacy gauge save may be partial. Reload or retry: '+e.message)}}
  if(chars.fill){try{await chars.slot.writeValueWithResponse(Uint8Array.of(selectedSlot));await chars.fill.writeValueWithResponse(Uint8Array.of(1,selectedSlot,g.fill))}catch(e){throw Error('Gauge saved but fill direction not confirmed. Reload or retry: '+e.message)}}
- drafts.delete(selectedSlot);await loadGauge()}
+ if(sharedProfiles)updateSharedDrafts(g);drafts.delete(selectedSlot);await loadGauge()}
 function paletteHex(b){return '#'+Array.from(b.slice(3,6),n=>n.toString(16).padStart(2,'0')).join('')}
 function renderPalette(){const area=el('swatches');area.replaceChildren();palette.forEach((p,i)=>{const btn=document.createElement('button');btn.className=i===selectedPalette?'selected':'';const sw=document.createElement('i');sw.style.background=p.hex;btn.append(sw,document.createTextNode(p.name));btn.onclick=()=>{capturePalette();selectedPalette=i;renderPalette()};area.append(btn)});const p=paletteDraft.get(selectedPalette)||palette[selectedPalette];set('paletteName',p.name);set('paletteColor',p.hex);set('paletteHex',p.hex);el('paletteCount').textContent=palette.length+' / 16';el('paletteAdd').disabled=palette.length>=16;drawColorOptions()}
 function capturePalette(){const hex=el('paletteHex').value;paletteDraft.set(selectedPalette,{name:el('paletteName').value,hex:/^#[0-9a-f]{6}$/i.test(hex)?hex:el('paletteColor').value})}
@@ -228,7 +326,7 @@ async function savePalette(){capturePalette();const i=selectedPalette,p=paletteD
 async function loadBrightness(){const b=await readPref(4,0);set('day',b[3]);set('night',b[4]);set('activeProfile',b[5]);brightnessText()}
 async function saveBrightness(){const b=pf(4,0);b.set([integer('day',1,100),integer('night',1,100),integer('activeProfile',0,1)],3);await writePref(b);await loadBrightness()}
 function brightnessText(){el('dayText').textContent=val('day')+'%';el('nightText').textContent=val('night')+'%'}
-async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1]);renderFontRows(chars.pageLayout?await readLayout():null)}
+async function loadFonts(){const b=bytes(await chars.fonts.readValue());if(b.length!==5||b[0]!==1||b.slice(1).some(n=>n>3))throw Error('Invalid font record');for(let i=0;i<4;i++)set('font'+i,b[i+1]);renderFontRows(chars.pageLayout?await readLayout():null);updateFontScaleNote();preview()}
 async function saveFonts(){
  const legacy=Uint8Array.of(1,...Array.from({length:4},(_,i)=>integer('font'+i,0,3)));
  const b=chars.pageLayout?await readLayout():null;
@@ -301,7 +399,7 @@ function memoryRow(id,m){
  el(id+'Text').textContent=m?'Allocated '+memText(m.allocated)+' · Available '+memText(m.free)+' · Capacity '+memText(m.capacity)+' · Largest free '+memText(m.largest):'Waiting for LVGL sample.';
 }
 function renderHealth(h){
- lastHealth=h;el('diagData').hidden=false;el('diagDownload').disabled=false;
+ lastHealth=h;updateFontScaleNote();el('diagData').hidden=false;el('diagDownload').disabled=false;
  el('diagBuild').textContent='V'+h.version;el('diagElf').textContent='ELF SHA-256: '+h.elf;
  el('diagFresh').textContent='Snapshot received just now'+(h.lvgl&&h.lvgl.ageMs>3000?' · LVGL sample stale':'');
  h.heaps.forEach((m,i)=>memoryRow('heap'+i,m));memoryRow('lvglMem',h.lvgl);
@@ -309,13 +407,26 @@ function renderHealth(h){
 }
 async function loadDiagnostics(){
  if(!healthAvailable){el('diagFresh').textContent='Live diagnostics require V6.4-rc.3 or newer. Firmware identity not verified.';return}
- try{renderHealth(await readHealth())}catch(e){el('diagFresh').textContent='Refresh failed; displayed snapshot is not current.';throw e}
+ try{renderHealth(await readHealth());if(sharedProfiles){const d=decodeSystemDiag(await readPref(11,0));lastHealth.system=d;renderSystemDiag(d)}else el('diagExtended').hidden=true}catch(e){el('diagFresh').textContent='Refresh failed; displayed snapshot is not current.';throw e}
+}
+function decodeSystemDiag(b){
+ if(b[3]>3)throw Error('Invalid system diagnostics flags');
+ const u=i=>view(b).getUint32(i,true);
+ return {nvs:b[3]&1?{used:u(4),free:u(8),total:u(12),namespaces:u(16)}:null,
+  image:b[3]&2?{size:u(20),capacity:u(24)}:null,slotCapacity:u(24),minFree:[u(28),u(32),u(36)],saveFailures:u(40)};
+}
+function renderSystemDiag(d){
+ el('diagExtended').hidden=false;
+ ['diagMinInternal','diagMinPsram','diagMinDma'].forEach((id,i)=>el(id).textContent=memText(d.minFree[i]));
+ el('diagNvs').textContent=d.nvs?[d.nvs.used,d.nvs.free,d.nvs.total].join(' / '):'Unavailable';
+ el('diagImage').textContent=d.image?memText(d.image.size)+' / '+memText(d.image.capacity):'Unknown image size / '+memText(d.slotCapacity);
+ el('diagSaveFailures').textContent=String(d.saveFailures);
 }
 function stopDiagTimer(){if(diagTimer!==null){clearInterval(diagTimer);diagTimer=null}}
 function startDiagTimer(){
  stopDiagTimer();
- if(connected&&healthAvailable&&tab==='diagnostics'&&el('diagAuto').checked)
-  diagTimer=setInterval(()=>{if(connected&&!busy&&tab==='diagnostics')run(loadDiagnostics)},2000);
+ if(connected&&healthAvailable&&isDiagnostics()&&el('diagAuto').checked)
+  diagTimer=setInterval(()=>{if(connected&&!busy&&isDiagnostics())run(loadDiagnostics)},2000);
 }
 el('diagAuto').onchange=startDiagTimer;
 el('diagDownload').onclick=()=>{
@@ -323,12 +434,171 @@ el('diagDownload').onclick=()=>{
  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(lastHealth,null,2)+'\n'],{type:'text/plain'}));
  a.href=url;a.download='m-gauge-live-diagnostics.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+/* Versioned portable settings, raw little-endian packets to avoid float rounding.
+ * No credentials, bonds, live values, logs, or diagnostics are included. */
+const backupSchema='m-gauge-config-v1';
+function backupBytes(x,n,label){
+ if(!Array.isArray(x)||x.length!==n||x.some(v=>!Number.isInteger(v)||v<0||v>255))throw Error('Invalid '+label);
+ return Uint8Array.from(x);
+}
+function checkHeader(b,k,i,label){if(b[0]!==1||b[1]!==k||b[2]!==i)throw Error('Invalid '+label+' header')}
+function checkName(b,start,required=false){
+ const v=b.slice(start,start+16),end=v.indexOf(0);
+ if(end<0||(required&&end===0)||v.slice(0,end).some(x=>x<32||x>126))throw Error('Invalid name in backup');
+}
+function validFloat(b,off,min=-1e6,max=1e6){const n=view(b).getFloat32(off,true);return Number.isFinite(n)&&n>=min&&n<=max}
+function validateStartup(b){
+ checkHeader(b,10,0,'startup page');if(b.length!==6||b[3]>1||b[4]>5||b[5]>5)throw Error('Invalid startup page');
+}
+function validateProfile(b,ch,count){
+ checkHeader(b,9,ch,'channel profile');
+ if(b.length!==80||b.slice(3,8).some(c=>c>=count)||b[8]>3||b[9]>1||(b[9]&&unitFor(ch)===unitFor(ch,1))||
+    b[34]>95||b[34]%5||![0,1,2,3,255].includes(b[35]))throw Error('Invalid channel profile '+ch);
+ const f=i=>view(b).getFloat32(10+4*i,true);
+ for(let i=0;i<6;i++)if(!validFloat(b,10+4*i))throw Error('Invalid range in profile '+ch);
+ if(!(f(0)<f(1))||f(3)>f(2)||f(4)>f(5))throw Error('Invalid alarm/range order in profile '+ch);
+ for(let i=0;i<2;i++){
+  const a=b.slice(36+i*22,58+i*22),d=view(a);
+  if(a[0]>2||a[1]>1||d.getUint16(2,true)>6000||d.getUint16(4,true)>6000||!validFloat(a,6,0,1e6))throw Error('Invalid alarm in profile '+ch);
+  for(let j=0;j<2;j++)if(a[10+6*j]>=names.length||a[11+6*j]>5||!validFloat(a,12+6*j))throw Error('Invalid alarm condition in profile '+ch);
+ }
+}
+function validateBackup(raw){
+ if(!raw||raw.schema!==backupSchema)throw Error('Unsupported backup format');
+ const b={};
+ function list(key,n,size){
+  if(!Array.isArray(raw[key])||raw[key].length!==n)throw Error('Invalid '+key+' count');
+  return raw[key].map((x,i)=>backupBytes(x,size,key+' '+i));
+ }
+ b.layout=backupBytes(raw.layout,12,'page layout');if(!validLayout(b.layout))throw Error('Invalid page layout');
+ b.fonts=backupBytes(raw.fonts,5,'fonts');if(b.fonts[0]!==1||b.fonts.slice(1).some(x=>x>3))throw Error('Invalid fonts');
+ b.startup=backupBytes(raw.startup,6,'startup');validateStartup(b.startup);
+ b.brightness=backupBytes(raw.brightness,6,'brightness');checkHeader(b.brightness,4,0,'brightness');
+ if(b.brightness[3]<1||b.brightness[3]>100||b.brightness[4]<1||b.brightness[4]>100||b.brightness[5]>1)throw Error('Invalid brightness');
+ const count=raw.palette?.length;if(!Number.isInteger(count)||count<8||count>16)throw Error('Invalid palette count');
+ b.palette=list('palette',count,22);b.palette.forEach((p,i)=>{checkHeader(p,3,i,'palette');checkName(p,6,true)});
+ b.profiles=list('profiles',names.length,80);b.profiles.forEach((p,ch)=>validateProfile(p,ch,count));
+ b.aliases=list('aliases',names.length,19);b.aliases.forEach((p,ch)=>{checkHeader(p,2,ch,'alias');checkName(p,3)});
+ // position record [slot, channel, placement, fill, 16 name bytes]
+ b.positions=list('positions',24,20);b.positions.forEach((p,i)=>{
+  if(p[0]!==i||p[1]>=names.length||p[2]>3||p[3]>1)throw Error('Invalid gauge position '+i);
+  checkName(p,4);
+ });
+ b.custom=list('custom',customNames.length,16);b.custom.forEach((p,i)=>{
+  const d=view(p);
+  if(p[0]!==1||p[1]!==i||p[2]>7||![1,2,4].includes(p[3])||p[4]+p[3]>8||p[5]!==0||d.getUint16(6,true)>2047||
+    !validFloat(p,8)||!validFloat(p,12)||((p[2]&1)&&d.getFloat32(8,true)===0))throw Error('Invalid CAN mapping '+i);
+ });
+ b.engine=backupBytes(raw.engine,4,'injector events');
+ const events=view(b.engine).getFloat32(0,true);if(!Number.isInteger(events)||events<0||events>24)throw Error('Invalid injector events');
+ return b;
+}
+function backupReady(){
+ if(!connected||!sharedProfiles||!chars.save||!chars.pageLayout||!chars.fill)throw Error('Connect to compatible authenticated firmware');
+}
+function backupProgress(s){el('backupStatus').textContent=s;msg(s)}
+async function readBackup(){
+ backupReady();await waitForSaved();
+ const b={schema:backupSchema,firmware:lastHealth?.version||'unknown',created:new Date().toISOString(),
+  palette:[],profiles:[],aliases:[],positions:[],custom:[]};
+ b.layout=Array.from(await readLayout());b.fonts=Array.from(bytes(await chars.fonts.readValue()));
+ b.startup=Array.from(await readPref(10,0));b.brightness=Array.from(await readPref(4,0));
+ const count=(await readPref(13,0))[3];
+ if(count<8||count>16)throw Error('Invalid dashboard palette count');
+ for(let i=0;i<count;i++)b.palette.push(Array.from(await readPref(3,i)));
+ for(let ch=0;ch<names.length;ch++){
+  backupProgress('Reading channel '+(ch+1)+' of '+names.length+'…');
+  b.profiles.push(Array.from(await readPref(9,ch)));b.aliases.push(Array.from(await readPref(2,ch)));
+ }
+ for(let slot=0;slot<24;slot++){
+  backupProgress('Reading gauge position '+(slot+1)+' of 24…');
+  await chars.slot.writeValueWithResponse(Uint8Array.of(slot));
+  const base=bytes(await chars.data.readValue()),extra=await readPref(0,slot),fill=bytes(await chars.fill.readValue());
+  if(base.length!==34||base[0]!==2||base[1]!==slot||fill.length!==3||fill[0]!==1||fill[1]!==slot)throw Error('Invalid position read');
+  b.positions.push([slot,base[2],extra[5],fill[2],...extra.slice(6)]);
+ }
+ for(let i=0;i<customNames.length;i++){
+  await chars.custom.writeValueWithResponse(Uint8Array.of(i));b.custom.push(Array.from(bytes(await chars.custom.readValue())));
+ }
+ b.engine=Array.from(bytes(await chars.engine.readValue()));
+ validateBackup(b);return b;
+}
+async function applyBackup(raw){
+ backupReady();
+ const b=validateBackup(raw); // Entire file validated before any configuration write.
+ let stage='palette';
+ try{
+  // Grow/edit palette first; shrink only after every channel no longer refers to higher slots.
+  for(const p of b.palette)await writePref(p);
+  await waitForSaved();stage='channel profiles';
+  for(let ch=0;ch<names.length;ch++){
+   backupProgress('Restoring channel '+(ch+1)+' of '+names.length+'…');
+   await writePref(b.profiles[ch]);await writePref(b.aliases[ch]);
+   if(ch%8===7)await waitForSaved();
+  }
+  await waitForSaved();stage='palette size';
+  await writePref(Uint8Array.of(1,13,0,b.palette.length));await waitForSaved();
+  stage='gauge positions';
+  for(const p of b.positions){
+   const slot=p[0],ch=p[1],extra=pf(0,slot);
+   extra[5]=p[2];extra.set(p.slice(4),6);
+   const g=profileToGauge(b.profiles[ch],slot,{extra,fill:p[3]});
+   await writeGaugeBundle(g);await chars.slot.writeValueWithResponse(Uint8Array.of(slot));
+   await chars.fill.writeValueWithResponse(Uint8Array.of(1,slot,p[3]));
+   if(slot%4===3)await waitForSaved();
+   backupProgress('Restoring gauge position '+(slot+1)+' of 24…');
+  }
+  stage='CAN mappings';
+  for(const p of b.custom){
+   await chars.custom.writeValueWithResponse(Uint8Array.of(p[1]));await chars.custom.writeValueWithResponse(p);
+  }
+  await chars.engine.writeValueWithResponse(b.engine);await waitForSaved();
+  stage='pages, fonts, brightness and startup';
+  await chars.pageLayout.writeValueWithResponse(b.layout);await chars.fonts.writeValueWithResponse(b.fonts);
+  await writePref(b.brightness);await writePref(b.startup);await waitForSaved();
+ }catch(e){
+  // No rollback or false success: older records may already be durable.
+  loadedGauge=loadedAlias=loadedCustom=false;drafts.clear();aliasDrafts.clear();customCache.clear();
+  throw Error('Restore stopped at '+stage+'. Configuration may be partially restored. Keep power on, reconnect/reload and retry the backup. '+e.message);
+ }
+ drafts.clear();aliasDrafts.clear();aliasCache.clear();customCache.clear();loadedGauge=loadedAlias=loadedCustom=false;
+ await loadPalette();await loadPages(false);await loadGauge();await loadBrightness();await loadFonts();await loadAlias();await loadCustom();await loadEngine();
+ backupProgress('Restore complete. All settings confirmed saved to flash.');
+}
+el('backupDownload').onclick=()=>run(async()=>{
+ const b=await readBackup(),url=URL.createObjectURL(new Blob([JSON.stringify(b,null,2)+'\n'],{type:'application/json'})),a=document.createElement('a');
+ a.href=url;a.download='m-gauge-backup-'+b.created.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ backupProgress('Backup downloaded.');
+});
+el('backupRestore').onclick=()=>run(async()=>{
+ backupReady();const file=el('backupFile').files?.[0];
+ if(!file||file.size>512000)throw Error('Select a valid M-Gauge JSON backup (maximum 512 KB)');
+ if(!el('restoreConfirm').checked)throw Error('Confirm that restore will replace your current settings');
+ const raw=JSON.parse(await file.text());validateBackup(raw);
+ el('restoreConfirm').checked=false;await applyBackup(raw);
+});
 const tasks={pages:[loadPages,savePages,'pages'],security:[loadSecurity,saveSecurity,'password'],layout:[loadGauge,saveGauge,'gauge'],colors:[loadGauge,saveGauge,'gauge'],alarms:[loadGauge,saveGauge,'gauge'],brightness:[loadBrightness,saveBrightness,'brightness'],fonts:[loadFonts,saveFonts,'fonts'],palette:[loadPalette,savePalette,'preset'],aliases:[loadAlias,saveAlias,'name'],canSensors:[loadCustom,saveCustom,'mapping'],engine:[loadEngine,saveEngine,'calculation']};
-function updateActions(){const diag=tab==='diagnostics',item=tasks[sub[tab]];el('save').hidden=diag;el('save').textContent=diag?'':'Save '+item[2];el('save').disabled=diag||!connected||busy;el('reload').textContent=diag?'Refresh diagnostics':'Reload';el('reload').disabled=!connected||busy||(diag&&!healthAvailable);el('connect').disabled=busy;el('editor').inert=busy;el('tabs').inert=busy}
-function setTab(t){tab=t;for(const n of ['gauges','display','channels','diagnostics'])el(n).hidden=n!==t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));updateActions();startDiagTimer();if(t==='diagnostics'&&connected)run(loadDiagnostics)}
-function setSub(group,t){sub[group]=t;const id={gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs'}[group];document.querySelectorAll('#'+id+' button').forEach(b=>{b.classList.toggle('active',b.dataset.sub===t);el(b.dataset.sub).hidden=b.dataset.sub!==t});updateActions()}
+function isDiagnostics(){return tab==='system'&&sub.system==='diagnostics'}
+function updateActions(){
+ const diag=isDiagnostics(),item=tasks[sub[tab]],backup=tab==='system'&&sub.system==='backup';
+ const pages=connected&&!!chars.pageLayout,security=connected&&!!chars.password;
+ const supported=!(tab==='system'&&sub.system==='pages'&&!pages)&&!(tab==='system'&&sub.system==='security'&&!security);
+ el('pagesSupport').textContent=pages?'':connected?'Page layout changes require V6.4 firmware.':'Connect to a dashboard to edit pages.';
+ el('securitySupport').textContent=security?'':connected?'OTA security requires authenticated firmware.':'Connect to a dashboard to edit OTA security.';
+ for(const id of ['pageCount',...Array.from({length:6},(_,i)=>'pageLayout'+i)])el(id).disabled=!pages;
+ el('profileHint').hidden=!sharedProfiles;el('startupMode').disabled=el('startupFixed').disabled=!pages||!sharedProfiles;el('otaPassword').disabled=el('showPassword').disabled=!security;
+ el('backupDownload').disabled=el('backupRestore').disabled=!connected||!sharedProfiles||busy;
+ const unavailable='Connect to firmware with shared channel profiles to use backup and restore.';
+ if(!connected||!sharedProfiles)el('backupStatus').textContent=unavailable;else if(el('backupStatus').textContent===unavailable)el('backupStatus').textContent='';
+ el('save').hidden=diag||backup;el('save').textContent=item?'Save '+item[2]:'';
+ el('save').disabled=diag||backup||!connected||busy||!supported||(tab==='gauges'&&!loadedGauge);
+ el('reload').hidden=backup;el('reload').textContent=diag?'Refresh diagnostics':'Reload';el('reload').disabled=!connected||busy||!supported||(diag&&!healthAvailable);
+ el('connect').disabled=busy;el('editor').inert=busy;el('tabs').inert=busy;
+}
+function setTab(t){tab=t;for(const n of ['gauges','display','channels','system'])el(n).hidden=n!==t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));updateActions();startDiagTimer();if(isDiagnostics()&&connected)run(loadDiagnostics);if(t==='gauges')preview()}
+function setSub(group,t){sub[group]=t;const id={gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs',system:'systemTabs'}[group];document.querySelectorAll('#'+id+' button').forEach(b=>{b.classList.toggle('active',b.dataset.sub===t);el(b.dataset.sub).hidden=b.dataset.sub!==t});updateActions();startDiagTimer()}
 async function run(fn,success){if(busy)return;busy=true;updateActions();try{await fn();if(success && connected)msg(success)}catch(e){msg('Error: '+e.message)}finally{busy=false;updateActions()}}
-function disconnected(){connected=false;stopDiagTimer();healthAvailable=false;lastHealth=null;el('diagData').hidden=true;el('diagDownload').disabled=true;el('diagBuild').textContent='Disconnected';el('diagElf').textContent='';el('diagFresh').textContent='Reconnect to read memory.';chars={};snapshotValues=null;el("fillDirectionRow").hidden=true;preview();set("otaPassword","");getPasswordHidden();el("securityTab").hidden=true;el("pagesTab").hidden=true;if(sub.display==="security"||sub.display==="pages")setSub("display","brightness");loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
+function disconnected(){connected=false;stopDiagTimer();healthAvailable=false;lastHealth=null;updateFontScaleNote();el('diagData').hidden=true;el('diagDownload').disabled=true;el('diagBuild').textContent='Disconnected';el('diagElf').textContent='';el('diagFresh').textContent='Reconnect to read memory.';chars={};snapshotValues=null;el("fillDirectionRow").hidden=true;preview();set("otaPassword","");getPasswordHidden();sharedProfiles=false;startupRecord=null;renderStartup(null);el("diagExtended").hidden=true;loadedGauge=loadedAlias=loadedCustom=false;el('status').textContent='Disconnected';el('connect').textContent='Connect';updateActions();msg('Disconnected. Reconnect before saving.')}
 async function optionalCharacteristic(svc,n){try{return await svc.getCharacteristic(uuid(n))}catch(e){if(e.name==='NotFoundError')return null;throw e}}
 async function connect(){if(connected){device.gatt.disconnect();return}if(!navigator.bluetooth)throw Error('Use Android Chrome on an HTTPS page');
  device=await navigator.bluetooth.requestDevice({filters:[{name:'MicroSquirt Dash'}],optionalServices:[uuid('11')]});device.addEventListener('gattserverdisconnected',disconnected);
@@ -339,10 +609,11 @@ async function connect(){if(connected){device.gatt.disconnect();return}if(!navig
  msg(secure?'Open the configuration page on the dash and enter its passkey when your phone requests pairing.':'Legacy firmware: Bluetooth access is not authenticated.');
  drafts.clear();customCache.clear();aliasCache.clear();loadedGauge=false;
  await loadPalette(); // authenticate normally first, before probing new selectors
- healthAvailable=false;lastHealth=null;
+ healthAvailable=false;lastHealth=null;sharedProfiles=false;
  if(secure){try{const h=await readHealth();healthAvailable=true;renderHealth(h);applyHealthBridge()}catch(e){el('diagBuild').textContent='Firmware identity unavailable';el('diagFresh').textContent='Live diagnostics unavailable. This may be older firmware.'}}
+ if(secure&&healthAvailable){try{const p=await readPref(10,0);validateStartup(p);sharedProfiles=true;renderStartup(p)}catch(e){sharedProfiles=false;renderStartup(null)}}
  await loadCanSnapshot();if(chars.pageLayout)await loadPages(false);else await applyLayoutRecord(null,false);await loadGauge();await loadBrightness();await loadFonts();await loadAlias();await loadCustom();await loadEngine();
- connected=true;el('fillDirectionRow').hidden=!chars.fill;preview();el('securityTab').hidden=!secure;el('pagesTab').hidden=!chars.pageLayout;el('status').textContent=secure?(healthAvailable?'V'+lastHealth.version+' · Authenticated':(chars.pageLayout?'V6.4 layout support':'V6.3-compatible')+' · Version unverified · Authenticated'):'Legacy firmware · Version unverified';el('connect').textContent='Disconnect';startDiagTimer();msg(secure?'Settings loaded over authenticated Bluetooth.':'Legacy firmware connected; use only in a trusted environment.');
+ connected=true;if(sub.system==='security'&&chars.password&&tab==='system')await loadSecurity();el('fillDirectionRow').hidden=!chars.fill;preview();el('status').textContent=secure?(healthAvailable?'V'+lastHealth.version+' · Authenticated':(chars.pageLayout?'V6.4 layout support':'V6.3-compatible')+' · Version unverified · Authenticated'):'Legacy firmware · Version unverified';el('connect').textContent='Disconnect';startDiagTimer();msg(secure?'Settings loaded over authenticated Bluetooth.':'Legacy firmware connected; use only in a trusted environment.');
  }catch(e){if(device.gatt.connected)device.gatt.disconnect();disconnected();throw Error('Connection failed: '+e.message)}}
 const aliasDrafts=new Map();
 options('slot',slots);options('channel',names);options('aliasChannel',names);options('customSlot',customNames);
@@ -351,6 +622,8 @@ el('pageCount').replaceChildren(...Array.from({length:6},(_,i)=>new Option(Strin
 el('pageRows').innerHTML=Array.from({length:6},(_,i)=>'<label id="pageRow'+i+'">Page '+(i+1)+'<select id="pageLayout'+i+'"></select></label>').join('');
 for(let i=0;i<6;i++)el('pageLayout'+i).replaceChildren(...pageLayouts.map((n,j)=>new Option(n,j+1)));
 el('pageCount').onchange=updatePageRows;
+el('startupFixed').replaceChildren(...Array.from({length:6},(_,i)=>new Option('Page '+(i+1),i)));
+el('startupMode').onchange=()=>{el('startupFixedRow').hidden=val('startupMode')===1};
 for(let i=0;i<4;i++){options('font'+i,fontChoices);set('font'+i,1);options('extraFont'+i,fontChoices);set('extraFont'+i,1)}
 renderPages(defaultLayout());renderFontRows(null);
 el('colorFields').innerHTML=colorStates.map((s,i)=>'<label>'+s+'<div class="colorrow"><i id="dot'+i+'" class="dot"></i><select id="color'+i+'"></select></div></label>').join('');
@@ -359,8 +632,23 @@ for(let i=0;i<2;i++){for(let j=0;j<2;j++){options('condCh'+i+j,names);options('c
 for(let i=0;i<5;i++)el('color'+i).onchange=updateColors;
 for(const id of ['gaugeName','placement','precision','smoothing','num0','num1','fillDirection'])el(id).oninput=preview;
 el('unit').onchange=()=>{const next=val('unit');if(next===editUnit)return;for(let i=0;i<6;i++){const x=el('num'+i);if(x.value.trim()!==''&&Number.isFinite(Number(x.value)))x.value=rounded(convert(Number(x.value),editChannel,next===1))}const scale=convert(1,editChannel,next===1)-convert(0,editChannel,next===1);for(let i=0;i<2;i++)if(el('hyst'+i).value.trim()!=='')set('hyst'+i,rounded(val('hyst'+i)*scale));editUnit=next;preview()};
-el('channel').onchange=()=>{const ch=val('channel');if(ch===editChannel)return;unitOptions(ch,0);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>set('num'+i,rounded(v)));for(let i=0;i<2;i++){for(const id of ['count','join','delay','grace','hyst'])set(id+i,0);for(let j=0;j<2;j++){set('condCh'+i+j,0);set('condOp'+i+j,0);set('condVal'+i+j,0)}alarmVisibility(i)}gauge.alias=aliasCache.get(ch)||'';preview();if(connected)run(async()=>{gauge.alias=await readAlias(ch);preview()})};
-el('slot').onchange=()=>{const next=val('slot');if(loadedGauge||!connected)drafts.set(selectedSlot,captureGauge());selectedSlot=next;loadedGauge=false;if(drafts.has(next)){restoreGauge(drafts.get(next));loadedGauge=connected;return}if(connected)run(loadGauge,'Gauge loaded.');else renderGauge(defaultGauge(next))};
+el('channel').onchange=()=>{const ch=val('channel');if(ch===editChannel)return;
+ if(sharedProfiles&&connected){
+  const prior=editChannel,position={extra:pf(0,selectedSlot),alias:'',fill:val('fillDirection')};
+  position.extra[5]=val('placement');
+  loadedGauge=false;
+  return run(async()=>{
+   try{
+    // Preserve the position-only draft, including a name still being edited.
+    const name=el('gaugeName').value,profile=await readPref(9,ch);
+    validateProfile(profile,ch,palette.length);
+    position.alias=await readAlias(ch);renderGauge(profileToGauge(profile,selectedSlot,position));
+    set('gaugeName',name);preview();loadedGauge=true;
+   }catch(e){set('channel',prior);throw Error('Could not load channel profile; reload gauge before saving: '+e.message)}
+  },'Channel profile loaded. Save applies to every gauge using this channel.');
+ }
+ unitOptions(ch,0);const [,lo,hi]=channelMeta[ch],d=hi-lo;[lo,hi,lo+d*.15,lo+d*.05,lo+d*.8,lo+d*.95].forEach((v,i)=>set('num'+i,rounded(v)));for(let i=0;i<2;i++){for(const id of ['count','join','delay','grace','hyst'])set(id+i,0);for(let j=0;j<2;j++){set('condCh'+i+j,0);set('condOp'+i+j,0);set('condVal'+i+j,0)}alarmVisibility(i)}gauge.alias=aliasCache.get(ch)||'';preview();if(connected)run(async()=>{gauge.alias=await readAlias(ch);preview()})};
+el('slot').onchange=()=>{const next=val('slot');if(loadedGauge||!connected)drafts.set(selectedSlot,captureGauge());selectedSlot=next;loadedGauge=false;if(drafts.has(next)){restoreGauge(drafts.get(next));loadedGauge=connected;updateActions();return}if(connected)run(loadGauge,'Gauge loaded.');else renderGauge(defaultGauge(next))};
 el('aliasChannel').onchange=()=>{if(loadedAlias||!connected)aliasDrafts.set(selectedAlias,el('aliasName').value);selectedAlias=val('aliasChannel');loadedAlias=false;if(aliasDrafts.has(selectedAlias)){set('aliasName',aliasDrafts.get(selectedAlias));loadedAlias=connected;return}if(connected)run(loadAlias);else set('aliasName','')};
 el('customSlot').onchange=()=>{if(loadedCustom||!connected)customCache.set(selectedCustom,mappingCapture());selectedCustom=val('customSlot');loadedCustom=false;if(customCache.has(selectedCustom)){mappingRestore(customCache.get(selectedCustom));loadedCustom=connected;return}if(connected)run(loadCustom);else mappingRestore({values:[['customId',1512],['customOffset',0],['customWidth',2],['customEndian',0],['customScale',1],['customAdd',0]],enabled:false,signed:false})};
 el('customEnable').onchange=mappingVisibility;
@@ -369,12 +657,12 @@ el('paletteColor').oninput=()=>set('paletteHex',el('paletteColor').value);
 el('paletteHex').oninput=()=>{if(/^#[0-9a-f]{6}$/i.test(el('paletteHex').value))set('paletteColor',el('paletteHex').value)};
 el('paletteAdd').onclick=()=>{if(palette.length>=16)return;if(palette.length>paletteSavedCount){msg('Save the new preset before adding another.');return}capturePalette();selectedPalette=palette.length;palette.push({name:'Color '+(selectedPalette+1),hex:'#ffffff'});renderPalette();msg('Edit your new preset, then Save preset.')};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-for(const [group,id] of Object.entries({gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs'}))document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{setSub(group,b.dataset.sub);if(b.dataset.sub==='security'&&connected)run(loadSecurity)});
+for(const [group,id] of Object.entries({gauges:'gaugeTabs',display:'displayTabs',channels:'channelTabs',system:'systemTabs'}))document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{setSub(group,b.dataset.sub);if(b.dataset.sub==='security'&&connected&&chars.password)run(loadSecurity);if(b.dataset.sub==='pages'&&connected&&chars.pageLayout)run(loadPages);if(b.dataset.sub==='diagnostics'&&connected)run(loadDiagnostics)});
 document.querySelectorAll('#alarmTabs button').forEach(b=>b.onclick=()=>{side=Number(b.dataset.side);for(let i=0;i<2;i++)el('alarmSide'+i).hidden=i!==side;document.querySelectorAll('#alarmTabs button').forEach(x=>x.classList.toggle('active',Number(x.dataset.side)===side))});
 el('connect').onclick=()=>run(async()=>{aliasDrafts.clear();await connect()});
-el('save').onclick=()=>run(async()=>{if(tab==='diagnostics')return;await tasks[sub[tab]][1]();const status=await waitForSaved();if(sub[tab]==='aliases')aliasDrafts.delete(selectedAlias);msg(status)});
+el('save').onclick=()=>run(async()=>{if(isDiagnostics()||!tasks[sub[tab]])return;await tasks[sub[tab]][1]();const status=await waitForSaved();if(sub[tab]==='aliases')aliasDrafts.delete(selectedAlias);msg(status)});
 el('showPassword').onchange=()=>{el('otaPassword').type=el('showPassword').checked?'text':'password'};
-el('reload').onclick=()=>run(async()=>{if(tab==='diagnostics'){await loadDiagnostics();return}await tasks[sub[tab]][0]();if(tab==='gauges')drafts.delete(selectedSlot);if(sub[tab]==='aliases')aliasDrafts.delete(selectedAlias);if(sub[tab]==='canSensors')customCache.delete(selectedCustom)},'Reloaded from dashboard.');
+el('reload').onclick=()=>run(async()=>{if(isDiagnostics()){await loadDiagnostics();return}await tasks[sub[tab]][0]();if(tab==='gauges')drafts.delete(selectedSlot);if(sub[tab]==='aliases')aliasDrafts.delete(selectedAlias);if(sub[tab]==='canSensors')customCache.delete(selectedCustom)},'Reloaded from dashboard.');
 renderGauge(defaultGauge(0));renderPalette();brightnessText();mappingRestore({values:[['customId',1512],['customOffset',0],['customWidth',2],['customEndian',0],['customScale',1],['customAdd',0]],enabled:false,signed:false});updateActions();
 </script>
 </body>

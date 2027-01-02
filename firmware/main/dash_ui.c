@@ -9,6 +9,7 @@
 #include "page_fonts.h"
 #include "dash_layout.h"
 #include "dash_preferences.h"
+#include "settings_sync.h"
 #include "ble_config.h"
 #include "wifi_ota.h"
 #include <stdint.h>
@@ -530,7 +531,7 @@ static void refresh_slot_options(void){
 static void refresh_config_editor(void)
 {
     if(!slot_dropdown || !channel_dropdown || !unit_button)return;
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     config_refreshing = true;
     lv_dropdown_set_selected(slot_dropdown, config_index());
@@ -579,7 +580,7 @@ static void channel_changed(lv_event_t *e)
 {
     if(atomic_load(&ota_active))return;
     if (config_refreshing) return;
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     uint8_t channel = (uint8_t)lv_dropdown_get_selected(lv_event_get_target(e));
     if (channel >= GAUGE_CHANNEL_COUNT || c->channel == channel) return;
@@ -592,7 +593,7 @@ static void channel_changed(lv_event_t *e)
     c->danger_low = g->min_value + (g->max_value - g->min_value) * 0.05f;
     c->warn_high = g->min_value + (g->max_value - g->min_value) * 0.8f;
     c->danger_high = g->min_value + (g->max_value - g->min_value) * 0.95f;
-    dash_config_edit_slot(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);settings_changed();
     refresh_config_editor();
 }
 
@@ -600,11 +601,11 @@ static void color_changed(lv_event_t *e)
 {
     if(atomic_load(&ota_active))return;
     int index = (int)(intptr_t)lv_event_get_user_data(e);
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     uint8_t *color = color_field(c, index);
     *color = (uint8_t)((*color + 1) % dash_palette_count());
-    gauge_config_set(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);settings_changed();
     refresh_config_editor();
 }
 
@@ -612,11 +613,11 @@ static void toggle_changed(lv_event_t *e)
 {
     if(atomic_load(&ota_active))return;
     int index = (int)(intptr_t)lv_event_get_user_data(e);
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     if (index == 0) c->low_enabled = !c->low_enabled;
     else c->high_enabled = !c->high_enabled;
-    gauge_config_set(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);settings_changed();
     refresh_config_editor();
 }
 
@@ -633,7 +634,7 @@ static void threshold_changed(lv_event_t *e)
     int code = (int)(intptr_t)lv_event_get_user_data(e);
     int index = code / 2;
     int direction = (code % 2) ? 1 : -1;
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     float *fields[4] = {&c->warn_low, &c->danger_low, &c->warn_high, &c->danger_high};
     float step = gauge_step(c);
@@ -644,7 +645,7 @@ static void threshold_changed(lv_event_t *e)
     if (index == 2 && next > c->danger_high) return;
     if (index == 3 && next < c->warn_high) return;
     *fields[index] = next;
-    gauge_config_set(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);settings_changed();
     refresh_config_editor();
 }
 
@@ -654,7 +655,7 @@ static void range_changed(lv_event_t *e)
     int code = (int)(intptr_t)lv_event_get_user_data(e);
     int index = code / 2;
     int direction = (code % 2) ? 1 : -1;
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     float step = gauge_step(c);
     float next = (index == 0 ? c->min_value : c->max_value) + step * direction;
@@ -662,7 +663,7 @@ static void range_changed(lv_event_t *e)
     if (index == 1 && next <= c->min_value) return;
     if (index == 0) c->min_value = next;
     else c->max_value = next;
-    gauge_config_set(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);settings_changed();
     refresh_config_editor();
 }
 
@@ -725,10 +726,10 @@ static void unit_changed(lv_event_t *e)
 {
     if(atomic_load(&ota_active))return;
     (void)e;
-    gauge_config_t copy; gauge_config_get(edit_slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(edit_slot,&copy);
     gauge_config_t *c=&copy;
     gauge_set_unit(c, !c->alternate_unit);
-    dash_config_edit_slot(edit_slot,c);
+    dash_config_edit_slot(edit_slot,c);settings_changed();
     refresh_config_editor();
 }
 
@@ -750,7 +751,7 @@ static void font_dialog_change(lv_event_t *e) {
     if(page>=DASH_PAGE_COUNT) return;
     int next=(int)current[page]+((code&1)?1:-1);
     if(next<0 || next>=PAGE_FONT_LEVEL_COUNT) return;
-    page_fonts_set(page,(uint8_t)next);
+    page_fonts_set(page,(uint8_t)next);settings_changed();
     apply_page_fonts();
 }
 static void font_dialog_reset(lv_event_t *e) {
@@ -877,7 +878,7 @@ static void gauge_touch_event(lv_event_t *e) {
         if(code==LV_EVENT_RELEASED){
             touch_down=false;
             if(touch_moved || now-press_ms>250){tap_pending=false;return;}
-            if(tap_pending && now-tap_ms<=350){dash_brightness_toggle();tap_pending=false;}
+            if(tap_pending && now-tap_ms<=350){dash_brightness_toggle();settings_changed();tap_pending=false;}
             else {tap_pending=true;tap_ms=now;}
         }
     } else {touch_down=false;tap_pending=false;}
@@ -1081,6 +1082,7 @@ static bool activate_page(const dash_layout_t *next,unsigned page,const ecu_data
     }
     bool reset=page!=(unsigned)active_screen || old!=view;
     layout=*next;active_screen=(int)page;
+    dash_startup_observe(page,now);
     touch_down=false;tap_pending=false;
     if(reset)memset(runtime,0,sizeof(runtime));
     ble_config_allow_pairing(active_view()==DASH_VIEW_CONFIG);
@@ -1199,7 +1201,7 @@ esp_err_t dash_ui_create(void)
     lv_scr_load(splash_screen);
     splash_visible = true;
 
-    dash_layout_get(&layout);active_screen=0;
+    dash_layout_get(&layout);active_screen=(int)dash_startup_page();
     if(!ensure_screen(active_view())){
         dash_health_failure();bsp_display_unlock();return ESP_ERR_NO_MEM;
     }
@@ -1224,6 +1226,7 @@ void dash_ui_update(void)
     if (!ui_ready || splash_visible || atomic_load(&ota_active)) return;
     uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
     if (bsp_display_lock(20) != ESP_OK) {dash_health_lock_timeout();return;}
+    dash_startup_observe((unsigned)active_screen,now);
     /* Fast navigation polling; preserve the 10 Hz gauge processing cadence. */
     bool sample=now-last_sample_ms>=100u;
     dash_layout_t pending;dash_layout_get(&pending);

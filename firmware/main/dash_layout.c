@@ -9,6 +9,13 @@ static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 static dash_layout_t state = {2,{2,4,2,2,2,2},{1,1,1,1}};
 static bool dirty, fill_dirty;
 static uint8_t fills[DASH_TOTAL_SLOTS];
+static uint8_t startup_mode,startup_fixed,startup_last,candidate=255;
+static uint32_t candidate_since;
+static bool startup_dirty;
+static bool startup_valid(const uint8_t *p,unsigned n){
+    return p&&n==DASH_STARTUP_PACKET_LEN&&p[0]==1&&p[1]==DASH_STARTUP_KIND&&p[2]==0&&
+        p[3]<=1&&p[4]<DASH_MAX_GAUGE_PAGES&&p[5]<DASH_MAX_GAUGE_PAGES;
+}
 
 void dash_layout_defaults(dash_layout_t *out) {
     *out=(dash_layout_t){2,{2,4,2,2,2,2},{1,1,1,1}};
@@ -66,7 +73,7 @@ static void encode(const dash_layout_t *v,uint8_t *p) {
 void dash_layout_init(void) {
     dash_layout_t loaded;
     dash_layout_defaults(&loaded);
-    uint8_t packet[DASH_LAYOUT_PACKET_LEN], directions[DASH_TOTAL_SLOTS+1]={0};nvs_handle_t h;
+    uint8_t packet[DASH_LAYOUT_PACKET_LEN], directions[DASH_TOTAL_SLOTS+1]={0},boot[DASH_STARTUP_PACKET_LEN]={1,DASH_STARTUP_KIND,0,0,0,0};nvs_handle_t h;
     if(nvs_open("dash_ui",NVS_READONLY,&h)==ESP_OK){
         size_t n=sizeof(packet);dash_layout_t candidate;
         if(nvs_get_blob(h,"layout_v1",packet,&n)==ESP_OK && n==sizeof(packet) &&
@@ -75,10 +82,14 @@ void dash_layout_init(void) {
         bool valid=nvs_get_blob(h,"fill_v1",directions,&n)==ESP_OK && n==sizeof(directions) && directions[0]==1;
         for(unsigned i=1;i<sizeof(directions);i++)if(directions[i]>DASH_FILL_RIGHT)valid=false;
         if(!valid)memset(directions,0,sizeof(directions));
+        n=sizeof(boot);
+        if(nvs_get_blob(h,"startup_v1",boot,&n)!=ESP_OK||!startup_valid(boot,(unsigned)n))
+            boot[3]=boot[4]=boot[5]=0;
         nvs_close(h);
     }
     portENTER_CRITICAL(&mux);
     state=loaded;dirty=false;memcpy(fills,directions+1,sizeof(fills));fill_dirty=false;
+    startup_mode=boot[3];startup_fixed=boot[4];startup_last=boot[5];candidate=255;startup_dirty=false;
     portEXIT_CRITICAL(&mux);
 }
 void dash_layout_get(dash_layout_t *out) {
@@ -146,4 +157,46 @@ bool dash_fill_save_pending(void) {
 bool dash_fill_arc_reverse(dash_view_t view,unsigned position,uint8_t direction) {
     bool lower=(view==DASH_VIEW_TWO && position==1)||(view==DASH_VIEW_THREE && position>0);
     return lower != (direction==DASH_FILL_RIGHT);
+}
+
+unsigned dash_startup_page(void){
+    portENTER_CRITICAL(&mux);unsigned page=startup_mode?startup_last:startup_fixed;
+    if(page>=state.count)page=0;
+    portEXIT_CRITICAL(&mux);return page;
+}
+void dash_startup_pack(uint8_t *p){
+    portENTER_CRITICAL(&mux);p[0]=1;p[1]=DASH_STARTUP_KIND;p[2]=0;p[3]=startup_mode;p[4]=startup_fixed;p[5]=startup_last;portEXIT_CRITICAL(&mux);
+}
+bool dash_startup_unpack(const uint8_t *p,unsigned n){
+    if(!startup_valid(p,n))return false;
+    portENTER_CRITICAL(&mux);
+    if(startup_mode!=p[3]||startup_fixed!=p[4]||startup_last!=p[5]){
+        startup_mode=p[3];startup_fixed=p[4];startup_last=p[5];startup_dirty=true;candidate=255;
+    }
+    portEXIT_CRITICAL(&mux);return true;
+}
+void dash_startup_observe(unsigned page,uint32_t now){
+    portENTER_CRITICAL(&mux);
+    uint8_t next=page<state.count?(uint8_t)page:255;
+    if(next!=candidate){candidate=next;candidate_since=now;}
+    portEXIT_CRITICAL(&mux);
+}
+bool dash_startup_tick(uint32_t now){
+    portENTER_CRITICAL(&mux);
+    bool changed=startup_mode&&candidate<state.count&&candidate!=startup_last&&now-candidate_since>=DASH_STARTUP_DWELL_MS;
+    if(changed){startup_last=candidate;startup_dirty=true;}
+    portEXIT_CRITICAL(&mux);return changed;
+}
+bool dash_startup_save_pending(void){
+    uint8_t b[DASH_STARTUP_PACKET_LEN]={1,DASH_STARTUP_KIND,0};
+    portENTER_CRITICAL(&mux);bool pending=startup_dirty;
+    if(pending){b[3]=startup_mode;b[4]=startup_fixed;b[5]=startup_last;startup_dirty=false;}
+    portEXIT_CRITICAL(&mux);
+    if(!pending)return true;
+    nvs_handle_t h;bool ok=false;
+    if(nvs_open("dash_ui",NVS_READWRITE,&h)==ESP_OK){
+        ok=nvs_set_blob(h,"startup_v1",b,sizeof(b))==ESP_OK&&nvs_commit(h)==ESP_OK;nvs_close(h);
+    }
+    if(!ok){portENTER_CRITICAL(&mux);startup_dirty=true;portEXIT_CRITICAL(&mux);}
+    return ok;
 }

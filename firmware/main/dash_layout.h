@@ -42,3 +42,14 @@ bool dash_fill_unpack(unsigned slot,const uint8_t *packet,unsigned length);
 void dash_fill_pack(unsigned slot,uint8_t *out);
 bool dash_fill_save_pending(void);
 bool dash_fill_arc_reverse(dash_view_t view,unsigned position,uint8_t direction);
+
+#define DASH_STARTUP_KIND 10
+#define DASH_STARTUP_PACKET_LEN 6
+#define DASH_STARTUP_DWELL_MS 10000u
+/* Fixed or last viewed gauge page. Never boot into Remote I/O or setup. */
+unsigned dash_startup_page(void);
+void dash_startup_pack(uint8_t *out);
+bool dash_startup_unpack(const uint8_t *in,unsigned n);
+void dash_startup_observe(unsigned page,uint32_t now);
+bool dash_startup_tick(uint32_t now);
+bool dash_startup_save_pending(void);

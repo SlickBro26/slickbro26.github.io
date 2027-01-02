@@ -145,19 +145,21 @@ static portMUX_TYPE config_mux=portMUX_INITIALIZER_UNLOCKED;
 static bool config_dirty;
 static uint32_t extra_dirty;
 
-void gauge_config_reset_slot(int slot)
+void gauge_config_defaults(uint8_t channel,gauge_config_t *c)
 {
-    if (slot < 0 || slot >= GAUGE_SLOTS) return;
-    gauge_config_t *c = &gauge_settings[slot];
-    uint8_t channel = (uint8_t)slot;
+    if(channel>=GAUGE_CHANNEL_COUNT || !c)return;
     const gauge_channel_t *g = &gauge_channels[channel];
-    *c = (gauge_config_t){.channel=channel,.normal_color=(slot==1||slot==4)?1:0,
+    *c = (gauge_config_t){.channel=channel,.normal_color=(channel==1||channel==4)?1:0,
         .warn_low_color=0,.danger_low_color=5,.warn_high_color=6,.danger_high_color=3,.min_value=g->min_value,.max_value=g->max_value,
         .warn_low=g->min_value+(g->max_value-g->min_value)*0.15f,
         .danger_low=g->min_value+(g->max_value-g->min_value)*0.05f,
         .warn_high=g->min_value+(g->max_value-g->min_value)*0.8f,
         .danger_high=g->min_value+(g->max_value-g->min_value)*0.95f,
         .low_enabled=false,.high_enabled=false};
+}
+
+void gauge_config_reset_slot(int slot) {
+    if(slot>=0 && slot<GAUGE_SLOTS)gauge_config_defaults((uint8_t)slot,&gauge_settings[slot]);
 }
 
 void gauge_config_get(unsigned slot,gauge_config_t *out)

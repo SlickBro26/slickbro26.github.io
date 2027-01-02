@@ -9,6 +9,7 @@ Start with [project rules](../AGENTS.md) and [project overview](../README.md). T
 | [CAN protocol](CAN_PROTOCOL.md) | Frame IDs, freshness, channels, V7 boundaries |
 | [BLE protocol](BLE_PROTOCOL.md) | GATT records, frontend, persistence and compatibility |
 | [V6.4 gauge layouts](V6.4_LAYOUTS.md) | Layout preview, page/slot identity, configuration and persistence |
+| [V6.4 configuration](V6.4_CONFIGURATION.md) | Shared channel profiles, migration, startup, backup, and diagnostics closeout |
 | [Known issues](KNOWN_ISSUES.md) | Open risks, resolved issues and regression links |
 | [Remote diagnostics](REMOTE_DIAGNOSTICS.md) | Verified RC1 crash, RC2 remediation and ongoing recovery mailbox contract |
 | [Testing](TESTING.md) | Automated tests, hardware acceptance and release checklist |

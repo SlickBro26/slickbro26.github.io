@@ -40,6 +40,7 @@ void gauge_config_retry_extra(unsigned slot);
 void gauge_config_restore_extra(unsigned slot,const gauge_config_t *cfg);
 void gauge_config_get(unsigned slot,gauge_config_t *out);
 void gauge_config_set(unsigned slot,const gauge_config_t *in);
+void gauge_config_defaults(uint8_t channel,gauge_config_t *out);
 void gauge_config_reset_slot(int slot);
 float gauge_channel_read(uint8_t channel, const ecu_data_t *data);
 

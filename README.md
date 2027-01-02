@@ -13,11 +13,21 @@ See [AGENTS.md](AGENTS.md) for permanent project rules and [engineering document
 | | Version | Status |
 | --- | --- | --- |
 | Stable release | **[V6.3](https://github.com/SlickBro26/slickbro26.github.io/releases/tag/v6.3)** | Stable; exact RC3 binary accepted by owner on hardware |
-| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; OTA startup failed; diagnostic stack identifies LVGL radius-mask rendering; RC2 target passed, swipe freeze reported with BLE still working; RC3 bounded on-demand screen cache and Bluetooth diagnostics passed all 18 owner hardware checks; RC4 larger page font scale in development |
+| [Development branch](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4) | **V6.4** | Configurable gauge pages, per-position fill direction and CAN snapshot preview implemented; RC1 target build passed; OTA startup failed; diagnostic stack identifies LVGL radius-mask rendering; RC2 target passed, swipe freeze reported with BLE still working; RC3 bounded on-demand screen cache and Bluetooth diagnostics passed all 18 owner hardware checks; RC4 larger fonts, shared channel profiles, startup page, backup/restore and System diagnostics staged for testing |
 | [RC1 build](https://github.com/SlickBro26/slickbro26.github.io/actions/runs/52910388882) | **[V6.4-rc.1](https://github.com/SlickBro26/slickbro26.github.io/tree/v6.4-rc.1)** | Compiled and SHA-256 verified; owner reported OTA rollback to V6.3 ([failure record](docs/TESTING.md#v64-rc1-ota-startup-failure--2026-12-31)) |
 | Next major revision | **V7.0** | Physical CAN I/O expansion planned |
 
 The dashboard is currently a **read-only ECU telemetry display**. The remote I/O screen is a local simulation, not an active vehicle control interface.
+
+## V6.4 closeout — in development
+
+- Shared channel profiles: units, precision, smoothing, display range, five color states and conditional low/high alarms follow the channel across all pages, even when no gauge currently uses it. Channel names and optional gauge-position names retain their existing behavior; unit placement and fill direction remain independent of the shared profile.
+- Bluetooth navigation: Gauges (Layout, Colors, Alarms), Display (Brightness, Fonts, Palette), Channels (Names, CAN sensors, Engine), System (Pages, Security, Diagnostics, Backup). Pages and Security remain visible when disconnected or unsupported.
+- System → Pages supports starting on a specific gauge page or the last gauge page viewed for at least ten seconds. Removed pages fall back to page 1.
+- System → Backup exports/imports portable configuration JSON, including all 130 channels and all 24 positions; it excludes credentials, bonds and live ECU readings. Restore validates the entire file first and reports unconfirmed or partial writes explicitly.
+- Diagnostics adds per-heap low-water marks, NVS entry usage, running image/OTA capacity and failed settings-write attempts without locking the display.
+
+RC4 remains a development candidate; the source and website changes require a separately approved target build, live site publication and hardware acceptance. See [configuration contracts](docs/V6.4_CONFIGURATION.md).
 
 ## Completed V6.3 — stable
 

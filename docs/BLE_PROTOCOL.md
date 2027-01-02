@@ -46,3 +46,17 @@ Health v1 offsets (all numeric counters unsigned LE32; absent pages UINT32_MAX):
 
 ## RC4 typography
 The 0–3 font IDs in legacy characteristic 16 and layout characteristic 1b (including the authenticated bridge) remain unchanged. RC4 interprets those four IDs as larger nominal pixel targets; saved values are not migrated, reset or rewritten. Page count, gauge positions and font record sizes stay identical. Build identity from Diagnostics selects the raised preview geometry for RC4 and newer; unverified/older firmware retains the prior preview. No authentication or schema change.
+
+## V6.4-rc.4 shared profile extensions (development)
+
+The same authenticated preferences UUID accepts additional selectors (no new UUID or changed earlier record lengths). All multibyte fields little-endian. A successful write is accepted in RAM; use existing save status UUID 1a for persistence.
+
+| Selector | Record |
+| --- | --- |
+| [9,channel] | 80-byte read/write record: [1,9,channel], followed by base gauge bytes 3–33, smoothing at 34, precision at 35, then two 22-byte alarm bodies (existing kind 1 bytes 3–24) at 36 and 58. Independent of slots. |
+| [10,0] | 6-byte read/write [1,10,0,mode,fixed,last]; mode 0 fixed, 1 last viewed; pages zero-based 0–5. Feature probe. |
+| [11,0] | Read-only 44-byte snapshot frozen on selection. [1,11,0,flags] (bit 0 NVS valid, bit 1 image metadata valid), then u32 at 4/8/12/16 NVS used/free/total/namespaces, 20/24 image length/OTA slot capacity, 28/32/36 internal/PSRAM/internal DMA minimum free, 40 failed settings save attempts. |
+| [12,slot] | Write-only explicit profile-aware grouped edit: [1,12,slot] plus existing 106-byte bundle; shared channel settings and position-only preferences validated together. |
+| [13,0] | Read/write 4 bytes [1,13,0,count]. Can shrink palette only when no channel profile refers to removed presets. Grow through existing palette append writes. |
+
+Base, gauge-pref and alarm reads now return effective shared fields for their assigned channel while retaining independent position name/placement. Old type-18 grouped writes on a channel change assign the existing channel profile without overwriting it; on same-channel edits they can change shared fields. New web client reads profile before changing channel, writes via kind 12. Older independently edited browser clients are archived, not maintained for new semantics. See [configuration contract](V6.4_CONFIGURATION.md).

@@ -20,6 +20,7 @@
 #include "esp_system.h"
 #include "esp_timer.h"
 #include "dash_diag.h"
+#include "dash_system_diag.h"
 
 static const char *TAG = "dash";
 
@@ -41,6 +42,13 @@ void app_main(void)
     dash_prefs_init();
     page_fonts_init();
     dash_layout_init();
+    dash_layout_t initial_layout;dash_layout_get(&initial_layout);
+    if(!dash_profiles_init(&initial_layout)){
+        ESP_LOGE(TAG,"Channel profile migration/load failed");
+        dash_diag_checkpoint(DASH_DIAG_SETTINGS,ESP_FAIL);
+        wifi_ota_reject_running_image();return;
+    }
+    dash_system_diag_init();
     ecu_custom_load();
     ecu_data_init();
     dash_diag_checkpoint(DASH_DIAG_CAN,ESP_OK);
@@ -79,7 +87,7 @@ void app_main(void)
 
     /* LVGL's BSP adapter owns the LVGL task/tick. The app task only updates
        the data model; dash_ui_update() takes the BSP display lock. */
-    uint32_t last_save_attempt=0;
+    uint32_t last_save_attempt=0,last_diag_sample=0;
     while (1) {
         if (dash_ui_take_ota_request()) {
             /* Reject new BLE operations and drain a callback already in flight. */
@@ -102,6 +110,8 @@ void app_main(void)
         dash_ui_finish_splash();
         dash_ui_update();
         uint32_t now=(uint32_t)(esp_timer_get_time()/1000);
+        if(now-last_diag_sample>=2000U){last_diag_sample=now;dash_system_diag_sample();}
+        if(dash_startup_tick(now))settings_changed();
         if(now-last_save_attempt>=100U && (settings_status()!=SETTINGS_RETRY || now-last_save_attempt>=1000U)){
             last_save_attempt=now;settings_save_pending();
         }

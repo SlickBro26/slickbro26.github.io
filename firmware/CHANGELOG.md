@@ -79,3 +79,8 @@ RC1 runtime preserved with V6.3-compatible diagnostic capture and reader; CI req
 - Small = previous Large, Default = previous Extra large; extend Large and Extra large again. Retain all existing font IDs, independent page settings and storage/wire format.
 - Raise maximum nominal readouts to 34 px (bars), 48 px (dual/triple arcs), 64 px (single arc). Enlarge text areas, reserve space above four horizontal bars while preserving row pitch and bar shape, keep all arc geometry and RC3 lazy cache. Static 56/64 px Montserrat bitmaps in flash.
 - Adjust RC4+ browser preview to actual page font levels and revised text geometry; preserve older firmware preview. Host font scale/geometry/glyph-resource regression tests and full suite pass. No target build, candidate freeze, website publication or release authorized yet.
+
+### V6.4-rc.4 configuration closeout (development, not built/released)
+- Channel profiles share units, precision, smoothing, ranges, color states and conditional alarms; independent names/units placement/fill direction remain at the gauge position. Sparse, versioned persistence with visible-first migration and retention of unused channels.
+- Four main BLE tabs, System pages/security/diagnostics/backup, fixed or last-gauge-page startup, all-settings JSON backup/restore (no secrets), expanded memory/NVS/OTA-slot diagnostics.
+- Added profile migration, storage retry, startup and mock-GATT backup round-trip tests. Full target build and owner hardware acceptance pending.

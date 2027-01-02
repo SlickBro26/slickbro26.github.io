@@ -32,6 +32,17 @@ typedef struct {
     char title[32];
 } slot_prefs_t;
 void dash_prefs_init(void);
+#define DASH_PROFILE_KIND 9
+#define DASH_PROFILE_PACKET_LEN 80
+#define DASH_PALETTE_COUNT_KIND 13
+/* Initialized after legacy settings and page layout; failure must prevent OTA confirmation. */
+bool dash_profiles_init(const dash_layout_t *layout);
+bool dash_profiles_save_pending(void);
+unsigned dash_profile_pack(unsigned channel,uint8_t *out);
+bool dash_profile_unpack(const uint8_t *packet,unsigned length);
+bool dash_palette_resize(unsigned count);
+void dash_config_get_slot(unsigned slot,gauge_config_t *out);
+bool dash_gauge_profile_bundle_apply(unsigned slot,const gauge_config_t *cfg,const uint8_t *g,const uint8_t *low,const uint8_t *high);
 bool dash_prefs_save_pending(void);
 /* Main writer: recoverable combined gauge/preferences save. */
 bool dash_config_save_pending(void);

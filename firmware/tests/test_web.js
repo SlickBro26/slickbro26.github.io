@@ -201,6 +201,57 @@ const set=(id,v)=>get(id).value=v;
  assert.equal(get('previewBarFill').getAttribute('y'),'63');
  run('lastHealth={version:"6.4-rc.3"};preview()');
  assert.equal(get('previewBarFill').getAttribute('y'),'42');
+ // RC4 mock protocol: global channel profile independent of all 24 positions.
+ run('sharedProfiles=true; connected=true;healthAvailable=true;lastHealth={version:"6.4-rc.4"};drafts.clear()');
+ const modernProfiles=ch=>records.get('profile'+ch)||run('gaugeToProfile(defaultGauge(0,'+ch+'))');
+ const modernConfig=i=>records.get('g'+i)||gb(i);
+ sandbox.mocks.data.readValue=async()=>{const x=modernConfig(slot).slice();x.set(modernProfiles(x[2]).slice(3,34),3);return v(x)};
+ sandbox.mocks.prefs.readValue=async()=>{
+  if(kind===9)return v(modernProfiles(index).slice());
+  if(kind===10)return read('startup',()=>Uint8Array.of(1,10,0,0,0,0));
+  if(kind===13)return read('palette-count',()=>Uint8Array.of(1,13,0,9));
+  if(kind===11){const x=b(44);x.set([1,11,0,3]);[100,400,756,4,2560000,6291456,40000,6000000,32000,2].forEach((n,i)=>v(x).setUint32(4+4*i,n,true));return v(x)}
+  if(kind===6)return read('layout',()=>Uint8Array.of(1,3,2,4,2,2,2,2,1,1,1,1));
+  if(kind===7)return read('fill'+slot,()=>Uint8Array.of(1,slot,0));
+  if(kind===0){const x=(records.get('p0:'+index)||pf(0,index)).slice(),p=modernProfiles(modernConfig(index)[2]);x[3]=p[34];x[4]=p[35];return v(x)}
+  if(kind===1){const x=pf(1,index);x.set(modernProfiles(modernConfig(Math.floor(index/2))[2]).slice(36+22*(index%2),58+22*(index%2)),3);return v(x)}
+  return oldRead();
+ };
+ sandbox.mocks.prefs.writeValueWithResponse=async x=>{
+  if(x.length===2){kind=x[0];index=x[1];return}
+  if(kind===9){write('profile'+index,x);return}
+  if(kind===10){write('startup',x);return}
+  if(kind===13){write('palette-count',x);return}
+  if(kind===6){write('layout',x);return}
+  if(kind===7){write('fill'+slot,x);return}
+  if(kind===12){
+   assert.equal(x.length,109);assert.equal(x[2],index);assert.equal(x[4],index);
+   const y=x.slice(3),p=b(80);p.set([1,9,y[2]]);p.set(y.slice(3,34),3);p[34]=y[37];p[35]=y[38];p.set(y.slice(59,81),36);p.set(y.slice(84,106),58);
+   write('profile'+y[2],p);write('g'+index,y.slice(0,34));write('p0:'+index,y.slice(34,56));return;
+  }
+  return oldWrite(x);
+ };
+ sandbox.mocks.save={async readValue(){return v(Uint8Array.of(0))}};
+ run('applyHealthBridge();selectedSlot=0');await run('loadPalette()');await run('loadPages(false)');await run('loadGauge()');
+ set('channel',43);await get('channel').onchange();set('num1',375);set('precision',3);set('placement',2);set('gaugeName','Main meth');await run('saveGauge()');
+ run('selectedSlot=1');await run('loadGauge()');set('channel',43);await get('channel').onchange();
+ assert.equal(get('num1').value,'375');assert.equal(get('precision').value,'3');assert.notEqual(get('gaugeName').value,'Main meth');
+ set('placement',1);await run('saveGauge()');
+ assert.equal(records.get('profile43')[35],3);
+ await run('loadPages()');set('startupMode',1);await run('savePages()');assert.equal(records.get('startup')[3],1);
+ sandbox.sysDiag=await run('readPref(11,0)');assert.equal(run('decodeSystemDiag(sysDiag).saveFailures'),2);
+ const backup=await run('readBackup()');assert.equal(backup.positions.length,24);assert.equal(backup.profiles.length,130);
+ assert.equal(backup.positions[0][2],2);assert.equal(backup.positions[1][2],1);
+ assert.equal(backup.profiles[43][35],3);
+ assert.equal(JSON.stringify(backup).includes('password'),false);
+ sandbox.invalidBackup=JSON.parse(JSON.stringify(backup));sandbox.invalidBackup.profiles[129][35]=7;
+ const writesBefore=writes.length;await assert.rejects(run('applyBackup(invalidBackup)'),/Invalid channel profile/);assert.equal(writes.length,writesBefore);
+ sandbox.goodBackup=JSON.parse(JSON.stringify(backup));const z=b(4);v(z).setFloat32(0,390,true);sandbox.goodBackup.profiles[43].splice(14,4,...z);
+ await run('applyBackup(goodBackup)');assert.match(get('backupStatus').textContent,/Restore complete/);
+ const roundtrip=await run('readBackup()');assert.deepEqual(JSON.stringify(roundtrip.profiles),JSON.stringify(sandbox.goodBackup.profiles));
+ assert.deepEqual(JSON.stringify(roundtrip.positions),JSON.stringify(sandbox.goodBackup.positions));
+ console.log('RC4 mock GATT: channel reuse, position independence, startup, expanded diagnostic decode, full config backup/restore and invalid-file zero writes passed.');
+ run('sharedProfiles=false');
  // Old firmware still exposes exactly six original gauge IDs.
  delete sandbox.mocks.pageLayout;await run('applyLayoutRecord(null)');assert.equal(get('slot').items.length,6);
  assert.equal(get('slot').items.at(-1).value,'5');

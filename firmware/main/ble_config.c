@@ -22,6 +22,7 @@
 #include "page_fonts.h"
 #include "dash_layout.h"
 #include "dash_preferences.h"
+#include "dash_system_diag.h"
 #include "ble_config.h"
 #include "ble_session.h"
 #include "ota_credentials.h"
@@ -40,6 +41,9 @@ static atomic_bool ui_dirty;
 static dash_preview_t connection_preview;
 static uint8_t preview_block;
 static uint8_t health_packet[DASH_HEALTH_PACKET_LEN];
+static uint8_t system_diag_packet[DASH_SYSTEM_DIAG_LEN];
+#define PREF_PROFILE_BUNDLE 12
+#define PROFILE_BUNDLE_LEN (3+34+22+25+25)
 /* Existing authenticated preference UUID remains discoverable on a bonded
    Android phone with cached pre-V6.4 attributes. New selectors do not change
    any existing record, and avoid forcing the owner to forget their bond. */
@@ -125,7 +129,7 @@ static void put_float(uint8_t *p, float value) { memcpy(p, &value, 4); }
 static float get_float(const uint8_t *p) { float f; memcpy(&f, p, 4); return f; }
 static void pack(uint8_t *b, uint8_t slot)
 {
-    gauge_config_t copy; gauge_config_get(slot,&copy);
+    gauge_config_t copy; dash_config_get_slot(slot,&copy);
     const gauge_config_t *c = &copy;
     b[0]=2; b[1]=slot; b[2]=c->channel;
     b[3]=c->normal_color; b[4]=c->warn_low_color; b[5]=c->danger_low_color;
@@ -250,13 +254,18 @@ static int fonts_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
  * subsequent reads/writes use an explicitly versioned record. */
 
 static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt *ctxt,void *arg) {
-    uint8_t b[PREF_PACKET_MAX];
+    uint8_t b[PROFILE_BUNDLE_LEN];
     if(ctxt->op==BLE_GATT_ACCESS_OP_READ_CHR){
         switch(session.kind){
         case DASH_HEALTH_KIND:
             return os_mbuf_append(ctxt->om,health_packet,sizeof(health_packet))==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
         case PREF_LAYOUT_BRIDGE:return layout_access(conn,attr,ctxt,arg);
         case PREF_FILL_BRIDGE:return fill_access(conn,attr,ctxt,arg);
+        case DASH_SYSTEM_DIAG_KIND:return os_mbuf_append(ctxt->om,system_diag_packet,sizeof(system_diag_packet))==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+        case DASH_PROFILE_KIND:{unsigned len=dash_profile_pack(session.index,b);return len&&os_mbuf_append(ctxt->om,b,len)==0?0:BLE_ATT_ERR_UNLIKELY;}
+        case DASH_STARTUP_KIND:dash_startup_pack(b);return os_mbuf_append(ctxt->om,b,DASH_STARTUP_PACKET_LEN)==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
+        case DASH_PALETTE_COUNT_KIND:b[0]=1;b[1]=DASH_PALETTE_COUNT_KIND;b[2]=0;b[3]=(uint8_t)dash_palette_count();
+            return os_mbuf_append(ctxt->om,b,4)==0?0:BLE_ATT_ERR_INSUFFICIENT_RES;
         case PREF_SNAPSHOT_BRIDGE:
             preview_block=session.index;return snapshot_access(conn,attr,ctxt,arg);
         default:break;
@@ -273,6 +282,16 @@ static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
             case DASH_HEALTH_KIND:
                 if(index!=0)return BLE_ATT_ERR_UNLIKELY;
                 dash_health_pack(health_packet);break;
+            case DASH_SYSTEM_DIAG_KIND:
+                if(index!=0)return BLE_ATT_ERR_UNLIKELY;
+                dash_system_diag_pack(system_diag_packet);break;
+            case DASH_PROFILE_KIND:
+                if(index>=GAUGE_CHANNEL_COUNT)return BLE_ATT_ERR_UNLIKELY;
+                break;
+            case PREF_PROFILE_BUNDLE:
+                if(index>=GAUGE_SLOTS)return BLE_ATT_ERR_UNLIKELY;
+                break;
+            case DASH_STARTUP_KIND:case DASH_PALETTE_COUNT_KIND:
             case PREF_LAYOUT_BRIDGE:case PREF_FILL_BRIDGE:
                 if(index!=0)return BLE_ATT_ERR_UNLIKELY;
                 break;
@@ -285,6 +304,22 @@ static int prefs_access(uint16_t conn,uint16_t attr,struct ble_gatt_access_ctxt 
         }
         switch(session.kind){
         case DASH_HEALTH_KIND:case PREF_SNAPSHOT_BRIDGE:return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+        case DASH_SYSTEM_DIAG_KIND:return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+        case DASH_PROFILE_KIND:
+            if(n!=DASH_PROFILE_PACKET_LEN||b[2]!=session.index||!dash_profile_unpack(b,n))return BLE_ATT_ERR_UNLIKELY;
+            settings_changed();ui_dirty=true;return 0;
+        case DASH_STARTUP_KIND:
+            if(!dash_startup_unpack(b,n))return BLE_ATT_ERR_UNLIKELY;
+            settings_changed();return 0;
+        case DASH_PALETTE_COUNT_KIND:
+            if(n!=4||b[0]!=1||b[1]!=DASH_PALETTE_COUNT_KIND||b[2]!=0||!dash_palette_resize(b[3]))return BLE_ATT_ERR_UNLIKELY;
+            settings_changed();ui_dirty=true;return 0;
+        case PREF_PROFILE_BUNDLE:{
+            if(n!=PROFILE_BUNDLE_LEN||b[0]!=1||b[1]!=PREF_PROFILE_BUNDLE||b[2]!=session.index||b[4]!=session.index||!valid(b+3))return BLE_ATT_ERR_UNLIKELY;
+            gauge_config_t cfg;decode_base(b+3,&cfg);
+            if(!dash_gauge_profile_bundle_apply(b[2],&cfg,b+37,b+59,b+84))return BLE_ATT_ERR_UNLIKELY;
+            settings_changed();ui_dirty=true;return 0;
+        }
         case PREF_LAYOUT_BRIDGE:return layout_access(conn,attr,ctxt,arg);
         case PREF_FILL_BRIDGE:return fill_access(conn,attr,ctxt,arg);
         default:break;

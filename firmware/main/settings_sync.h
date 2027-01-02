@@ -6,3 +6,5 @@ enum { SETTINGS_SAVED, SETTINGS_PENDING, SETTINGS_RETRY };
 void settings_changed(void);
 uint8_t settings_status(void);
 bool settings_save_pending(void);
+
+unsigned settings_failure_count(void);

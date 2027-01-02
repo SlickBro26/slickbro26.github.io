@@ -6,6 +6,7 @@ idf_component_register(
         "dash_ui.c"
         "dash_screen_cache.c"
         "dash_health.c"
+        "dash_system_diag.c"
         "dash_lvgl_memory.c"
         "splash_image.c"
         "gauge_config.c"
@@ -25,7 +26,7 @@ idf_component_register(
         "remote_io.c"
     EMBED_FILES "splash.rgb565"
     INCLUDE_DIRS "."
-    REQUIRES driver esp_driver_gpio esp_driver_twai esp_timer esp32_s3_touch_amoled_1_75 lvgl nvs_flash bt esp_wifi esp_netif esp_event esp_http_server app_update esp_partition esp_app_format esp_hw_support esp_system xtensa
+    REQUIRES driver esp_driver_gpio esp_driver_twai esp_timer esp32_s3_touch_amoled_1_75 lvgl nvs_flash bt esp_wifi esp_netif esp_event esp_http_server app_update esp_partition esp_app_format bootloader_support esp_hw_support esp_system xtensa
 )
 
 # Preserve the native panic handler; capture only bounded PC/SP metadata first.

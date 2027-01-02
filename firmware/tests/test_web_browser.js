@@ -65,10 +65,34 @@ const path=require('node:path');
     window.mockWrites=writes;
   });
   await page.goto('file://'+path.resolve('web/index.html'));
+  // No guessed legacy layouts or editable gauge values before connection.
+  const checkDisconnectedGauges=async()=>{
+    await page.locator('[data-tab=gauges]').click();
+    assert.equal(await page.locator('#slot option').count(),0);
+    assert.equal(await page.locator('#slot').isDisabled(),true);
+    assert.match(await page.locator('#gaugeConnectHint').textContent(),/Connect.*gauge layouts/);
+    assert.equal(await page.locator('#gaugeConnectHint').isVisible(),true);
+    assert.equal(await page.locator('#gaugeEditor').isHidden(),true);
+  };
+  await checkDisconnectedGauges();
+  await page.locator('[data-tab=system]').click();
+  assert.deepEqual(await page.locator('#systemTabs button').allTextContents(),['Pages','Security & Backup','Diagnostics']);
+  await page.locator('#securityTab').click();
+  assert.equal(await page.locator('#otaPassword').isVisible(),true);
+  assert.equal(await page.locator('#otaPassword').isDisabled(),true);
+  assert.equal(await page.locator('#backupDownload').isVisible(),true);
+  assert.equal(await page.locator('#backupDownload').isDisabled(),true);
+  await page.locator('[data-sub=diagnostics]').click();
+  assert.equal(await page.locator('#backupDownload').isHidden(),true);
+  assert.equal(await page.locator('#otaPassword').isHidden(),true);
+  await checkDisconnectedGauges();
   await page.locator('#connect').click();
   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Version unverified')&&document.querySelector('#connect').textContent==='Disconnect');
   assert.equal(await page.locator('#save').isEnabled(),true);
   assert.equal(await page.locator('#channel option').count(),130);
+  assert.equal(await page.locator('#slot option').count(),6);
+  assert.equal(await page.locator('#gaugeEditor').isVisible(),true);
+  assert.equal(await page.locator('#gaugeConnectHint').isHidden(),true);
   // Gauge formatting and drafts survive switching positions.
   await page.locator('#channel').selectOption('14');await page.waitForFunction(()=>!document.querySelector('#editor').inert);
   await page.locator('#gaugeName').fill('Spark advance');await page.locator('#precision').selectOption('2');await page.locator('#placement').selectOption('3');
@@ -131,6 +155,7 @@ const path=require('node:path');
   }
   await page.locator('[data-tab=system]').click();assert.equal(await page.locator('#pagesTab').isVisible(),true);assert.equal(await page.locator('#securityTab').isVisible(),true);assert.equal(await page.locator('#pageCount').isDisabled(),true);
   await page.locator('#connect').click();assert.equal(await page.locator('#save').isDisabled(),true);
+  await checkDisconnectedGauges();
   // Same frontend reconnects to an authenticated V6.4 service and reveals Pages.
   await page.evaluate(()=>window.mockModern=true);
   await page.locator('#connect').click();await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('V6.4'));
@@ -195,7 +220,13 @@ const path=require('node:path');
   assert.equal(await page.locator('#num1').inputValue(),'350');assert.equal(await page.locator('#precision').inputValue(),'3');
   assert.notEqual(await page.locator('#gaugeName').inputValue(),'Meth main');
   await page.locator('#placement').selectOption('1');await page.locator('#save').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
-  await page.locator('[data-tab=system]').click();await page.locator('[data-sub=backup]').click();
+  await page.locator('[data-tab=system]').click();await page.locator('#securityTab').click();await page.waitForFunction(()=>!document.querySelector('#editor').inert);
+  assert.equal(await page.locator('#otaPassword').isVisible(),true);
+  assert.equal(await page.locator('#otaPassword').inputValue(),'mock-pass-123456');
+  assert.equal(await page.locator('#save').textContent(),'Save password');
+  assert.equal(await page.locator('#save').isEnabled(),true);
+  assert.equal(await page.locator('#backupDownload').isVisible(),true);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.locator('#backupDownload').isEnabled(),true);
   const backup=await page.evaluate(()=>readBackup());
   assert.equal(backup.profiles.length,130);assert.equal(backup.positions.length,24);assert.equal(backup.aliases.length,130);
@@ -210,6 +241,7 @@ const path=require('node:path');
   await page.evaluate(b=>applyBackup(b),changed);
   assert.match(await page.locator('#backupStatus').textContent(),/Restore complete/);
   const restored=await page.evaluate(()=>readBackup());assert.deepEqual(restored.profiles,changed.profiles);assert.deepEqual(restored.positions,changed.positions);
+  await page.locator('#connect').click();await checkDisconnectedGauges();
   assert.deepEqual(errors,[]);
   console.log('Mobile Chromium mock-GATT tests passed: gauge drafts, precision, conditional alarms, RGB palette, brightness, fonts, aliases, CAN mapping, injector duty, V6.4 dynamic pages and hidden drafts, disconnect.');
  }finally{await browser.close()}

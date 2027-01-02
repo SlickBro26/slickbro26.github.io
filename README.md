@@ -22,9 +22,9 @@ The dashboard is currently a **read-only ECU telemetry display**. The remote I/O
 ## V6.4 closeout — in development
 
 - Shared channel profiles: units, precision, smoothing, display range, five color states and conditional low/high alarms follow the channel across all pages, even when no gauge currently uses it. Channel names and optional gauge-position names retain their existing behavior; unit placement and fill direction remain independent of the shared profile.
-- Bluetooth navigation: Gauges (Layout, Colors, Alarms), Display (Brightness, Fonts, Palette), Channels (Names, CAN sensors, Engine), System (Pages, Security, Diagnostics, Backup). Pages and Security remain visible when disconnected or unsupported.
+- Bluetooth navigation: Gauges (Layout, Colors, Alarms), Display (Brightness, Fonts, Palette), Channels (Names, CAN sensors, Engine), System (Pages, Security & Backup, Diagnostics). Gauge positions and the gauge editor appear only after connecting; System tabs remain visible when disconnected or unsupported.
 - System → Pages supports starting on a specific gauge page or the last gauge page viewed for at least ten seconds. Removed pages fall back to page 1.
-- System → Backup exports/imports portable configuration JSON, including all 130 channels and all 24 positions; it excludes credentials, bonds and live ECU readings. Restore validates the entire file first and reports unconfirmed or partial writes explicitly.
+- System → Security & Backup exports/imports portable configuration JSON, including all 130 channels and all 24 positions; it excludes credentials, bonds and live ECU readings. Restore validates the entire file first and reports unconfirmed or partial writes explicitly.
 - Diagnostics adds per-heap low-water marks, NVS entry usage, running image/OTA capacity and failed settings-write attempts without locking the display.
 
 RC4 remains a development candidate; the source and website changes require a separately approved target build, live site publication and hardware acceptance. See [configuration contracts](docs/V6.4_CONFIGURATION.md).
@@ -102,7 +102,7 @@ Only the current Bluetooth configuration interface is published. Older interface
 
 ### Firmware updates
 
-Wi-Fi OTA is enabled only when requested from the Configuration page (page 4 in V6.3 and the default V6.4 layout; always the final page in V6.4). Open Configuration to pair a new phone, then read/change the unique OTA password under Display → Security in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
+Wi-Fi OTA is enabled only when requested from the Configuration page (page 4 in V6.3 and the default V6.4 layout; always the final page in V6.4). Open Configuration to pair a new phone, then read/change the unique OTA password under System → Security & Backup in the Bluetooth webpage before entering OTA. Wait for Saved to flash. The display refresh is suspended to preserve memory during the update; normal operation resumes after rebooting. No need to repeatedly remove the gauge from the truck for USB flashing.
 
 For a device with the existing OTA partition layout, download the standalone application binary from [GitHub Releases](https://github.com/SlickBro26/slickbro26.github.io/releases) or a successful development build, enable OTA while parked, connect to the dashboard's OTA Wi-Fi network, and open `http://192.168.4.1`. Upload the application `.bin`, not the ZIP, bootloader or merged image.
 
